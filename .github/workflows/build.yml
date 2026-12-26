@@ -1,0 +1,22 @@
+name: build
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    env: { RUSTFLAGS: "-C target-feature=+crt-static" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release --workspace
+      - run: cargo build --release -p ao-app
+      - uses: actions/upload-artifact@v4
+        with: { name: aural-overdrive-windows, path: target/release/aural-overdrive.exe }
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release --workspace
+      - run: packaging/mac.sh && ditto -c -k --keepParent "dist/Aural Overdrive.app" aural-overdrive-mac.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: aural-overdrive-mac, path: aural-overdrive-mac.zip }

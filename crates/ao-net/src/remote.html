@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07070A"><title>Aural Overdrive</title>
+<style>
+*{box-sizing:border-box;margin:0}html{height:100%}body{background:#07070A;color:#F4F3F0;font:16px/1.4 -apple-system,"Segoe UI",Roboto,sans-serif;min-height:100%;overflow-x:hidden;-webkit-tap-highlight-color:transparent}
+#room{position:fixed;inset:-20%;background-size:cover;background-position:center;filter:blur(70px) saturate(1.6) brightness(.5);transition:background-image 1s;z-index:-1}
+main{max-width:460px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}h1{font-size:27px;line-height:1.12;letter-spacing:-.02em;font-weight:800;text-transform:uppercase;overflow-wrap:anywhere}
+.sub{color:#ffffffa6;margin-top:5px}#art{width:100%;aspect-ratio:1;border-radius:20px;object-fit:cover;background:#ffffff12;margin-bottom:22px;box-shadow:0 24px 60px #0009;display:block}
+button{font:inherit;color:inherit;background:none;border:0;min-width:48px;min-height:48px;border-radius:24px;cursor:pointer}button:active{background:#ffffff1f}button.on{color:#C8F04A}button:focus-visible,input:focus-visible{outline:2px solid #F4F3F0;outline-offset:2px}
+svg{width:28px;height:28px;fill:currentColor;display:block;margin:auto}.row{display:flex;align-items:center;justify-content:space-between;margin-top:18px}#play{background:#F4F3F0;color:#07070A;width:72px;height:72px;border-radius:36px}#play svg{width:34px;height:34px}
+input[type=range]{width:100%;height:32px;accent-color:#F4F3F0;margin-top:14px}.t{display:flex;justify-content:space-between;font:12px ui-monospace,Menlo,Consolas,monospace;color:#ffffff99}
+input[type=search],#pin{width:100%;font:inherit;color:inherit;background:#ffffff14;border:1px solid #ffffff1f;border-radius:24px;padding:12px 18px;margin-top:26px}#pin{font:600 34px ui-monospace,Menlo,monospace;letter-spacing:.3em;text-align:center}
+li{display:flex;gap:12px;align-items:center;padding:7px 0;list-style:none}li button.go{flex:1;text-align:left;min-width:0;border-radius:12px;padding:4px 6px}li b,li span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}li span{font-weight:400;font-size:14px;color:#ffffff99}ul{padding:0;margin-top:8px}h2{font-size:15px;margin-top:28px;color:#ffffffa6;font-weight:600}.big{width:100%;background:#F4F3F0;color:#07070A;font-weight:700;margin-top:14px}
+</style></head><body><div id="room"></div>
+<main id="pair" hidden><h1>Pair this device</h1><p class="sub">Enter the six digits shown in AO under Settings, Devices.</p><form id="pf"><input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Pairing code"><button class="big">Pair</button></form><p class="sub" id="err" role="alert"></p></main>
+<main id="app" hidden><img id="art" alt=""><h1 id="title">Nothing playing</h1><p class="sub" id="artist"></p>
+<input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position"><div class="t"><span id="a">0:00</span><span id="b">0:00</span></div>
+<div class="row"><button id="shuffle" aria-label="Shuffle"><svg viewBox="0 0 24 24"><path d="M17 4l4 4-4 4V9h-2.5l-2 2.7-1.300-1.800L13.500 7H17zM3 7h4.500l7 10H17v-3l4 4-4 4v-3h-3.500l-7-10H3zm0 10h3.500l2-2.700 1.300 1.800L7.500 19H3z"/></svg></button>
+<button id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2.500v14H6zM19 5.500v13L9.500 12z"/></svg></button><button id="play" aria-label="Play or pause"></button><button id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M15.500 5H18v14h-2.500zM5 5.500v13l9.500-6.500z"/></svg></button>
+<button id="like" aria-label="Favourite"><svg viewBox="0 0 24 24"><path d="M12 20.300C5.300 16 2.700 12.500 2.700 8.900A5.200 5.200 0 0 1 12 5.900a5.200 5.200 0 0 1 9.300 3c0 3.600-2.600 7.100-9.300 11.400z"/></svg></button></div>
+<input id="vol" type="range" min="0" max="100" aria-label="Volume"><input id="q" type="search" placeholder="Search your library" aria-label="Search your library"><ul id="hits"></ul><h2 id="uph">Up next</h2><ul id="up"></ul></main>
+<script>
+const $=i=>document.getElementById(i),P='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',Z='<svg viewBox="0 0 24 24"><path d="M6.500 5h4v14h-4zM13.500 5h4v14h-4z"/></svg>';
+let key='',hold=0,s={},sig='';try{key=localStorage.getItem('ao')||''}catch(e){}
+const f=x=>{x=Math.max(0,x|0);return(x/60|0)+':'+String(x%60).padStart(2,'0')};
+const api=(p,o={})=>fetch(p,{...o,headers:{'X-AO-Key':key}});
+const cmd=(c,v)=>api('/cmd',{method:'POST',body:JSON.stringify({c,v})}).then(()=>setTimeout(poll,120)).catch(()=>{});
+function show(p){$('pair').hidden=!p;$('app').hidden=p}
+function item(t,go,after){const li=document.createElement('li'),b=document.createElement('button'),x=document.createElement('b'),y=document.createElement('span');b.className='go';x.textContent=t.title;y.textContent=t.artist;b.append(x,y);b.onclick=go;li.append(b);if(after){const n=document.createElement('button');n.textContent='Next';n.setAttribute('aria-label','Play '+t.title+' next');n.onclick=after;li.append(n)}return li}
+async function poll(){try{const r=await api('/state');if(r.status==401){show(true);return}s=await r.json();show(false);$('title').textContent=s.title||'Nothing playing';$('artist').textContent=[s.artist,s.album].filter(Boolean).join(', ');
+if(s.art&&$('art').dataset.k!=s.art){$('art').dataset.k=s.art;$('art').src='/art/'+s.art;$('room').style.backgroundImage='url(/art/'+s.art+')'}
+$('play').innerHTML=s.playing?Z:P;$('like').className=s.liked?'on':'';$('shuffle').className=s.shuffle?'on':'';if(Date.now()>hold){$('seek').value=s.dur?s.secs/s.dur*1000:0;$('vol').value=(s.volume||0)*100}$('a').textContent=f(s.secs||0);$('b').textContent=f(s.dur||0);
+const k=JSON.stringify(s.next||[]);if(k!=sig){sig=k;$('up').replaceChildren(...(s.next||[]).map(t=>item(t,()=>cmd('jump',t.i))));$('uph').hidden=!(s.next||[]).length}}catch(e){$('artist').textContent='AO is not reachable. Is it still open?'}}
+$('pf').onsubmit=async e=>{e.preventDefault();const r=await fetch('/pair',{method:'POST',body:JSON.stringify({pin:$('pin').value})});if(r.ok){key=(await r.json()).key;try{localStorage.setItem('ao',key)}catch(e){}$('err').textContent='';poll()}else $('err').textContent=await r.text()};
+for(const c of['prev','next','like','shuffle'])$(c).onclick=()=>cmd(c);$('play').onclick=()=>cmd('toggle');
+$('seek').oninput=()=>{hold=Date.now()+1500;$('a').textContent=f($('seek').value/1000*(s.dur||0))};$('seek').onchange=()=>cmd('seek',$('seek').value/1000*(s.dur||0));$('vol').oninput=()=>{hold=Date.now()+1500};$('vol').onchange=()=>cmd('volume',$('vol').value/100);
+let w;$('q').oninput=()=>{clearTimeout(w);w=setTimeout(async()=>{const q=$('q').value.trim();if(!q){$('hits').replaceChildren();return}const r=await api('/search?q='+encodeURIComponent(q));if(r.ok)$('hits').replaceChildren(...(await r.json()).map(t=>item(t,()=>cmd('play',t.id),()=>cmd('after',t.id))))},180)};
+poll();setInterval(()=>document.hidden||$('app').hidden||poll(),1000);
+</script></body></html>

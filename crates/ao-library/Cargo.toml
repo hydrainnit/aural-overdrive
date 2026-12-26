@@ -1,0 +1,17 @@
+[package]
+name = "ao-library"
+version.workspace = true
+edition.workspace = true
+[dependencies]
+ao-dsp = { path = "../ao-dsp" }
+ao-engine = { path = "../ao-engine" }
+lofty = "0.22"
+image = { version = "0.25", default-features = false, features = ["jpeg","png","webp","gif","bmp"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+walkdir = "2"
+dirs = "6"
+ureq = { version = "2.12", default-features = false, features = ["native-tls","json"] }
+native-tls = "0.2"
+crossbeam-channel = "0.5"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }

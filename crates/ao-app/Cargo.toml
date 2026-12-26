@@ -1,0 +1,38 @@
+[package]
+name = "ao-app"
+version.workspace = true
+edition.workspace = true
+build = "build.rs"
+description = "Aural Overdrive"
+[[bin]]
+name = "aural-overdrive"
+path = "src/main.rs"
+[dependencies]
+ao-dsp = { path = "../ao-dsp" }
+ao-engine = { path = "../ao-engine" }
+ao-library = { path = "../ao-library" }
+ao-net = { path = "../ao-net" }
+wgpu = "27"
+winit = "0.30"
+cosmic-text = "0.14"
+bytemuck = { version = "1", features = ["derive"] }
+pollster = "0.4"
+image = { version = "0.25", default-features = false, features = ["png","jpeg"] }
+resvg = { version = "0.45", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rfd = "0.15"
+arboard = { version = "3", default-features = false }
+souvlaki = "0.8"
+crossbeam-channel = "0.5"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.5"
+objc2-foundation = { version = "0.2", features = ["NSGeometry"] }
+objc2-app-kit = { version = "0.2", features = ["NSWindow", "NSScreen", "NSView", "NSResponder"] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+naga = { version = "27", features = ["wgsl-in", "hlsl-out"] }

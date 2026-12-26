@@ -1,0 +1,6 @@
+[package]
+name = "ao-dsp"
+version.workspace = true
+edition.workspace = true
+[dependencies]
+realfft = "3.5"

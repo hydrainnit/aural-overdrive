@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = ["crates/ao-dsp", "crates/ao-engine", "crates/ao-library", "crates/ao-net", "crates/ao-app"]
+default-members = ["crates/ao-app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+panic = "unwind"
+strip = true

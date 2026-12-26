@@ -1,0 +1,1148 @@
+{
+  "$description": "Aural Overdrive design tokens — single source of truth (research/DESIGN_SYSTEM_PARITY.md). Dark only. Edit here, then run tools/gen-tokens.py.",
+  "color": {
+    "voidBase": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.027451,
+          0.027451,
+          0.039216
+        ],
+        "alpha": 1.0,
+        "hex": "#07070a"
+      }
+    },
+    "voidRaised": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.054902,
+          0.054902,
+          0.07451
+        ],
+        "alpha": 1.0,
+        "hex": "#0e0e13"
+      }
+    },
+    "inkPrimary": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.956863,
+          0.952941,
+          0.941176
+        ],
+        "alpha": 1.0,
+        "hex": "#f4f3f0"
+      }
+    },
+    "inkSecondary": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.956863,
+          0.952941,
+          0.941176
+        ],
+        "alpha": 0.64,
+        "hex": "#f4f3f0"
+      }
+    },
+    "inkTertiary": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.956863,
+          0.952941,
+          0.941176
+        ],
+        "alpha": 0.5,
+        "hex": "#f4f3f0"
+      }
+    },
+    "brandEmber": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1.0,
+          0.352941,
+          0.121569
+        ],
+        "alpha": 1.0,
+        "hex": "#ff5a1f"
+      },
+      "$description": "Ember. Retired as the brand accent in kit v0.2; kept as the accent of the Ember skin (owner decision D1, 2026-11-06)."
+    },
+    "brandEmberGlow": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1.0,
+          0.352941,
+          0.121569
+        ],
+        "alpha": 0.35,
+        "hex": "#ff5a1f"
+      },
+      "$description": "Ember glow. Used only by the Ember skin (D1)."
+    },
+    "signalVerified": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.239216,
+          0.862745,
+          0.592157
+        ],
+        "alpha": 1.0,
+        "hex": "#3ddc97"
+      }
+    },
+    "signalEligible": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.784314,
+          0.941176,
+          0.290196
+        ],
+        "alpha": 1.0,
+        "hex": "#c8f04a"
+      }
+    },
+    "signalConverted": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1.0,
+          0.690196,
+          0.12549
+        ],
+        "alpha": 1.0,
+        "hex": "#ffb020"
+      }
+    },
+    "signalFault": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1.0,
+          0.231373,
+          0.305882
+        ],
+        "alpha": 1.0,
+        "hex": "#ff3b4e"
+      }
+    },
+    "glassFillThin": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "alpha": 0.04,
+        "hex": "#ffffff"
+      }
+    },
+    "glassFillRegular": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.086275,
+          0.086275,
+          0.109804
+        ],
+        "alpha": 0.62,
+        "hex": "#16161c"
+      }
+    },
+    "glassFillThick": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.027451,
+          0.027451,
+          0.039216
+        ],
+        "alpha": 0.72,
+        "hex": "#07070a"
+      }
+    },
+    "glassEdgeTop": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "alpha": 0.22,
+        "hex": "#ffffff"
+      }
+    },
+    "glassEdgeBottom": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "alpha": 0.04,
+        "hex": "#ffffff"
+      }
+    },
+    "brandAsh": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.619608,
+          0.615686,
+          0.607843
+        ],
+        "alpha": 1.0,
+        "hex": "#9e9d9b"
+      },
+      "$description": "Logo wave"
+    },
+    "brandBone": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.909804,
+          0.894118,
+          0.854902
+        ],
+        "alpha": 1.0,
+        "hex": "#e8e4da"
+      },
+      "$description": "Print ground, Bone icon"
+    },
+    "brandHaze": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "alpha": 0.12,
+        "hex": "#ffffff"
+      },
+      "$description": "White haze for artwork light (12%)"
+    }
+  },
+  "space": {
+    "s2": {
+      "$type": "dimension",
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      }
+    },
+    "s4": {
+      "$type": "dimension",
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      }
+    },
+    "s8": {
+      "$type": "dimension",
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      }
+    },
+    "s12": {
+      "$type": "dimension",
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    },
+    "s16": {
+      "$type": "dimension",
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    },
+    "s20": {
+      "$type": "dimension",
+      "$value": {
+        "value": 20,
+        "unit": "px"
+      }
+    },
+    "s24": {
+      "$type": "dimension",
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      }
+    },
+    "s32": {
+      "$type": "dimension",
+      "$value": {
+        "value": 32,
+        "unit": "px"
+      }
+    },
+    "s40": {
+      "$type": "dimension",
+      "$value": {
+        "value": 40,
+        "unit": "px"
+      }
+    },
+    "s56": {
+      "$type": "dimension",
+      "$value": {
+        "value": 56,
+        "unit": "px"
+      }
+    },
+    "s72": {
+      "$type": "dimension",
+      "$value": {
+        "value": 72,
+        "unit": "px"
+      }
+    },
+    "s96": {
+      "$type": "dimension",
+      "$value": {
+        "value": 96,
+        "unit": "px"
+      }
+    }
+  },
+  "radius": {
+    "xs": {
+      "$type": "dimension",
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      }
+    },
+    "s": {
+      "$type": "dimension",
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      }
+    },
+    "m": {
+      "$type": "dimension",
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    },
+    "l": {
+      "$type": "dimension",
+      "$value": {
+        "value": 18,
+        "unit": "px"
+      }
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": {
+        "value": 26,
+        "unit": "px"
+      }
+    },
+    "xxl": {
+      "$type": "dimension",
+      "$value": {
+        "value": 34,
+        "unit": "px"
+      }
+    }
+  },
+  "hitTarget": {
+    "touchApple": {
+      "$type": "dimension",
+      "$value": {
+        "value": 44,
+        "unit": "px"
+      }
+    },
+    "touchAndroid": {
+      "$type": "dimension",
+      "$value": {
+        "value": 48,
+        "unit": "px"
+      }
+    },
+    "pointerMac": {
+      "$type": "dimension",
+      "$value": {
+        "value": 28,
+        "unit": "px"
+      }
+    },
+    "tvCard": {
+      "$type": "dimension",
+      "$value": {
+        "value": 200,
+        "unit": "px"
+      }
+    }
+  },
+  "type": {
+    "displayXL": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Archivo",
+        "fontWeight": 800,
+        "fontSize": {
+          "value": 96,
+          "unit": "px"
+        },
+        "letterSpacing": {
+          "value": -0.005,
+          "unit": "em"
+        }
+      },
+      "$extensions": {
+        "ao": {
+          "sizes": {
+            "regular": 96,
+            "compact": 56,
+            "tv": 120
+          },
+          "width": 62,
+          "uppercase": true,
+          "tabularNumbers": false
+        }
+      },
+      "$description": "Brand kit v0.2 type spec applied."
+    },
+    "displayExpanded": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Archivo",
+        "fontWeight": 800,
+        "fontSize": {
+          "value": 72,
+          "unit": "px"
+        },
+        "letterSpacing": {
+          "value": 0.02,
+          "unit": "em"
+        }
+      },
+      "$extensions": {
+        "ao": {
+          "sizes": {
+            "regular": 72,
+            "compact": 44,
+            "tv": 96
+          },
+          "width": 125,
+          "uppercase": true,
+          "tabularNumbers": false
+        }
+      },
+      "$description": "Brand kit v0.2 type spec applied."
+    },
+    "title": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Archivo",
+        "fontWeight": 700,
+        "fontSize": {
+          "value": 28,
+          "unit": "px"
+        },
+        "letterSpacing": {
+          "value": 0,
+          "unit": "em"
+        }
+      },
+      "$extensions": {
+        "ao": {
+          "sizes": {
+            "regular": 28,
+            "compact": 24,
+            "tv": 40
+          },
+          "width": 85,
+          "uppercase": false,
+          "tabularNumbers": false
+        }
+      },
+      "$description": "Brand kit v0.2 type spec applied."
+    },
+    "stage": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Archivo",
+        "fontWeight": 800,
+        "fontSize": {
+          "value": 40,
+          "unit": "px"
+        },
+        "letterSpacing": {
+          "value": -0.01,
+          "unit": "em"
+        }
+      },
+      "$extensions": {
+        "ao": {
+          "sizes": {
+            "regular": 40,
+            "compact": 30,
+            "tv": 60
+          },
+          "width": 100,
+          "uppercase": false,
+          "tabularNumbers": false
+        }
+      },
+      "$description": "Full-screen player stage lines (Up next now, lyrics in M4). Display slot."
+    },
+    "headline": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Inter",
+        "fontWeight": 600,
+        "fontSize": {
+          "value": 17,
+          "unit": "px"
+        },
+        "letterSpacing": {
+          "value": -0.01,
+          "unit": "em"
+        }
+      },
+      "$extensions": {
+        "ao": {
+          "sizes": {
+            "regular": 17,
+            "compact": 17,
+            "tv": 28
+          },
+          "width": null,
+          "uppercase": false,
+          "tabularNumbers": false
+        }
+      },
+      "$description": "Brand kit v0.2 type spec applied."
+    },
+    "body": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Inter",
+        "fontWeight": 400,
+        "fontSize": {
+          "value": 14,
+          "unit": "px"
+        },
+        "letterSpacing": {
+          "value": 0,
+          "unit": "em"
+        }
+      },
+      "$extensions": {
+        "ao": {
+          "sizes": {
+            "regular": 14,
+            "compact": 15,
+            "tv": 24
+          },
+          "width": null,
+          "uppercase": false,
+          "tabularNumbers": false
+        }
+      }
+    },
+    "caption": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "Inter",
+        "fontWeight": 600,
+        "fontSize": {
+          "value": 11,
+          "unit": "px"
+        },
+        "letterSpacing": {
+          "value": 0.08,
+          "unit": "em"
+        }
+      },
+      "$extensions": {
+        "ao": {
+          "sizes": {
+            "regular": 11,
+            "compact": 12,
+            "tv": 20
+          },
+          "width": null,
+          "uppercase": true,
+          "tabularNumbers": false
+        }
+      },
+      "$description": "Brand kit v0.2 type spec applied."
+    },
+    "monoReadout": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "JetBrains Mono",
+        "fontWeight": 500,
+        "fontSize": {
+          "value": 12,
+          "unit": "px"
+        },
+        "letterSpacing": {
+          "value": 0,
+          "unit": "em"
+        }
+      },
+      "$extensions": {
+        "ao": {
+          "sizes": {
+            "regular": 12,
+            "compact": 13,
+            "tv": 22
+          },
+          "width": null,
+          "uppercase": false,
+          "tabularNumbers": true
+        }
+      }
+    }
+  },
+  "motion": {
+    "snap": {
+      "$type": "ao.spring",
+      "$value": {
+        "response": 0.32,
+        "dampingFraction": 0.86
+      }
+    },
+    "surge": {
+      "$type": "ao.spring",
+      "$value": {
+        "response": 0.45,
+        "dampingFraction": 0.62
+      }
+    },
+    "glide": {
+      "$type": "transition",
+      "$value": {
+        "duration": {
+          "value": 420,
+          "unit": "ms"
+        },
+        "timingFunction": [
+          0.2,
+          0.9,
+          0.1,
+          1.0
+        ]
+      }
+    },
+    "fade": {
+      "$type": "transition",
+      "$value": {
+        "duration": {
+          "value": 180,
+          "unit": "ms"
+        },
+        "timingFunction": [
+          0,
+          0,
+          1,
+          1
+        ]
+      }
+    },
+    "navIndicator": {
+      "$type": "ao.spring",
+      "$value": {
+        "response": 0.38,
+        "dampingFraction": 0.86
+      }
+    },
+    "ambient": {
+      "$type": "transition",
+      "$value": {
+        "duration": {
+          "value": 900,
+          "unit": "ms"
+        },
+        "timingFunction": [
+          0.2,
+          0.9,
+          0.1,
+          1.0
+        ]
+      }
+    },
+    "base": {
+      "$type": "transition",
+      "$value": {
+        "duration": {
+          "value": 240,
+          "unit": "ms"
+        },
+        "timingFunction": [
+          0.2,
+          0.9,
+          0.1,
+          1.0
+        ]
+      }
+    }
+  },
+  "state": {
+    "pressedScale": {
+      "$type": "number",
+      "$value": 0.97
+    },
+    "tvFocusScale": {
+      "$type": "number",
+      "$value": 1.08
+    },
+    "pulseMaxScale": {
+      "$type": "number",
+      "$value": 1.03
+    },
+    "selectedFillOpacity": {
+      "$type": "number",
+      "$value": 0.14
+    },
+    "hoverEdgeBoost": {
+      "$type": "number",
+      "$value": 0.08
+    },
+    "pulseMaxLight": {
+      "$type": "number",
+      "$value": 0.12
+    },
+    "grainOpacity": {
+      "$type": "number",
+      "$value": 0.045
+    }
+  },
+  "material": {
+    "rail": {
+      "$type": "ao.material",
+      "$description": "Floating navigation rail",
+      "$value": {
+        "blur": "thin",
+        "tint": "#0e0e13",
+        "tintOpacity": 0.55,
+        "edgeTop": 0.22,
+        "edgeBottom": 0.04,
+        "radius": 28,
+        "shadowOpacity": 0.45,
+        "shadowRadius": 30,
+        "shadowY": 12,
+        "hoverEdgeBoost": 0.08,
+        "reducedTransparencyTint": "#0e0e13"
+      }
+    },
+    "dock": {
+      "$type": "ao.material",
+      "$description": "Transport dock / mini-player",
+      "$value": {
+        "blur": "regular",
+        "tint": "#0e0e13",
+        "tintOpacity": 0.62,
+        "edgeTop": 0.22,
+        "edgeBottom": 0.04,
+        "radius": 26,
+        "shadowOpacity": 0.5,
+        "shadowRadius": 40,
+        "shadowY": 16,
+        "hoverEdgeBoost": 0.08,
+        "reducedTransparencyTint": "#0e0e13"
+      }
+    },
+    "panel": {
+      "$type": "ao.material",
+      "$description": "Queue and side panels",
+      "$value": {
+        "blur": "regular",
+        "tint": "#0e0e13",
+        "tintOpacity": 0.7,
+        "edgeTop": 0.22,
+        "edgeBottom": 0.04,
+        "radius": 22,
+        "shadowOpacity": 0.45,
+        "shadowRadius": 36,
+        "shadowY": 14,
+        "hoverEdgeBoost": 0.08,
+        "reducedTransparencyTint": "#0e0e13"
+      }
+    },
+    "overlay": {
+      "$type": "ao.material",
+      "$description": "Controls floating over Now Playing artwork light",
+      "$value": {
+        "blur": "ultraThin",
+        "tint": "#07070a",
+        "tintOpacity": 0.3,
+        "edgeTop": 0.18,
+        "edgeBottom": 0.03,
+        "radius": 24,
+        "shadowOpacity": 0.35,
+        "shadowRadius": 30,
+        "shadowY": 10,
+        "hoverEdgeBoost": 0.08,
+        "reducedTransparencyTint": "#0e0e13"
+      }
+    },
+    "popover": {
+      "$type": "ao.material",
+      "$description": "Popovers, menus, toasts",
+      "$value": {
+        "blur": "thick",
+        "tint": "#0e0e13",
+        "tintOpacity": 0.82,
+        "edgeTop": 0.22,
+        "edgeBottom": 0.04,
+        "radius": 14,
+        "shadowOpacity": 0.5,
+        "shadowRadius": 24,
+        "shadowY": 10,
+        "hoverEdgeBoost": 0.08,
+        "reducedTransparencyTint": "#0e0e13"
+      }
+    },
+    "sheet": {
+      "$type": "ao.material",
+      "$description": "Dialogs and sheets",
+      "$value": {
+        "blur": "thick",
+        "tint": "#0e0e13",
+        "tintOpacity": 0.88,
+        "edgeTop": 0.22,
+        "edgeBottom": 0.04,
+        "radius": 22,
+        "shadowOpacity": 0.55,
+        "shadowRadius": 50,
+        "shadowY": 20,
+        "hoverEdgeBoost": 0.08,
+        "reducedTransparencyTint": "#0e0e13"
+      }
+    },
+    "field": {
+      "$type": "ao.material",
+      "$description": "Search and text fields",
+      "$value": {
+        "blur": "thin",
+        "tint": "#0e0e13",
+        "tintOpacity": 0.5,
+        "edgeTop": 0.18,
+        "edgeBottom": 0.03,
+        "radius": 14,
+        "shadowOpacity": 0.25,
+        "shadowRadius": 16,
+        "shadowY": 6,
+        "hoverEdgeBoost": 0.08,
+        "reducedTransparencyTint": "#0e0e13"
+      }
+    },
+    "card": {
+      "$type": "ao.material",
+      "$description": "Static grouped surfaces (lists, cards); no blur",
+      "$value": {
+        "blur": "none",
+        "tint": "#ffffff",
+        "tintOpacity": 0.04,
+        "edgeTop": 0.16,
+        "edgeBottom": 0.02,
+        "radius": 18,
+        "shadowOpacity": 0.0,
+        "shadowRadius": 0,
+        "shadowY": 0,
+        "hoverEdgeBoost": 0.08,
+        "reducedTransparencyTint": "#0e0e13"
+      }
+    }
+  },
+  "layout": {
+    "railWidth": {
+      "$type": "dimension",
+      "$value": {
+        "value": 64,
+        "unit": "px"
+      }
+    },
+    "railInset": {
+      "$type": "dimension",
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    },
+    "dockMaxWidth": {
+      "$type": "dimension",
+      "$value": {
+        "value": 900,
+        "unit": "px"
+      }
+    },
+    "panelWidth": {
+      "$type": "dimension",
+      "$value": {
+        "value": 340,
+        "unit": "px"
+      }
+    },
+    "contentMaxWidth": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1440,
+        "unit": "px"
+      }
+    }
+  },
+  "skin": {
+    "$description": "Overdrive Skins — semantic colour per skin, from brand kit v0.2 (PROPOSAL pending owner approval). Opaque text values are the brand's composited values on the background; the generator converts secondary/tertiary to alpha over primary so text stays honest over Chromaflow light. Adaptive = Nightshift or Daylight by system appearance (runtime).",
+    "nightshift": {
+      "$type": "ao.skin",
+      "$value": {
+        "scheme": "dark",
+        "background": "#07070A",
+        "raised": "#0E0E13",
+        "glass": "#0E0E13B8",
+        "border": "#FFFFFF14",
+        "textPrimary": "#F4F3F0",
+        "textSecondary": "#9F9E9D",
+        "textTertiary": "#7E7D7D",
+        "accent": "#F4F3F0",
+        "onAccent": "#07070A",
+        "selected": "#2E2E32",
+        "success": "#3DDC97",
+        "warning": "#FFB020",
+        "error": "#FF3B4E",
+        "eligible": "#C8F04A",
+        "edgeTop": "#FFFFFF38",
+        "edgeBottom": "#FFFFFF0A",
+        "haze": "#FFFFFF1F"
+      },
+      "$description": "Nightshift — PROPOSAL"
+    },
+    "daylight": {
+      "$type": "ao.skin",
+      "$value": {
+        "scheme": "light",
+        "background": "#F4F3F0",
+        "raised": "#FCFBF8",
+        "glass": "#FFFFFFB3",
+        "border": "#1212161A",
+        "textPrimary": "#121216",
+        "textSecondary": "#515153",
+        "textTertiary": "#6C6C6D",
+        "accent": "#121216",
+        "onAccent": "#F4F3F0",
+        "selected": "#DBDAD8",
+        "success": "#0B7A50",
+        "warning": "#8F5200",
+        "error": "#C8102E",
+        "eligible": "#4E6B00",
+        "edgeTop": "#FFFFFFB3",
+        "edgeBottom": "#1212160F",
+        "haze": "#1212160F"
+      },
+      "$description": "Daylight — PROPOSAL"
+    },
+    "graphite": {
+      "$type": "ao.skin",
+      "$value": {
+        "scheme": "dark",
+        "background": "#18181B",
+        "raised": "#222226",
+        "glass": "#26262AB8",
+        "border": "#FFFFFF17",
+        "textPrimary": "#F4F3F0",
+        "textSecondary": "#AEADAC",
+        "textTertiary": "#8F8E8E",
+        "accent": "#E6E5E2",
+        "onAccent": "#18181B",
+        "selected": "#3D3D40",
+        "success": "#3DDC97",
+        "warning": "#FFB020",
+        "error": "#FF4D5E",
+        "eligible": "#C8F04A",
+        "edgeTop": "#FFFFFF38",
+        "edgeBottom": "#FFFFFF0A",
+        "haze": "#FFFFFF1F"
+      },
+      "$description": "Graphite — PROPOSAL"
+    },
+    "deepCurrent": {
+      "$type": "ao.skin",
+      "$value": {
+        "scheme": "dark",
+        "background": "#060C19",
+        "raised": "#0C1527",
+        "glass": "#0F1A30B8",
+        "border": "#B4C8FF17",
+        "textPrimary": "#F4F3F0",
+        "textSecondary": "#A3A4A7",
+        "textTertiary": "#828489",
+        "accent": "#9DB8FF",
+        "onAccent": "#060C19",
+        "selected": "#202C45",
+        "success": "#3DDC97",
+        "warning": "#FFB020",
+        "error": "#FF4D5E",
+        "eligible": "#C8F04A",
+        "edgeTop": "#FFFFFF38",
+        "edgeBottom": "#FFFFFF0A",
+        "haze": "#FFFFFF1F"
+      },
+      "$description": "Deep Current — PROPOSAL"
+    },
+    "redline": {
+      "$type": "ao.skin",
+      "$value": {
+        "scheme": "dark",
+        "background": "#1A0608",
+        "raised": "#280B0E",
+        "glass": "#2E0D10B8",
+        "border": "#FFD6CC17",
+        "textPrimary": "#F7EFEC",
+        "textSecondary": "#B0A4A3",
+        "textTertiary": "#968888",
+        "accent": "#FF9A9A",
+        "onAccent": "#1A0608",
+        "selected": "#461F22",
+        "success": "#3DDC97",
+        "warning": "#FFB020",
+        "error": "#FF6B78",
+        "eligible": "#C8F04A",
+        "edgeTop": "#FFFFFF38",
+        "edgeBottom": "#FFFFFF0A",
+        "haze": "#FFFFFF1F"
+      },
+      "$description": "Redline — PROPOSAL"
+    },
+    "overdriveBlue": {
+      "$type": "ao.skin",
+      "$value": {
+        "scheme": "dark",
+        "background": "#05071A",
+        "raised": "#0B1030",
+        "glass": "#0E1438B8",
+        "border": "#B4C4FF1A",
+        "textPrimary": "#F1F3FA",
+        "textSecondary": "#A1A3AE",
+        "textTertiary": "#80828E",
+        "accent": "#5B83FF",
+        "onAccent": "#05071A",
+        "selected": "#16204D",
+        "success": "#3DDC97",
+        "warning": "#FFB020",
+        "error": "#FF4D5E",
+        "eligible": "#C8F04A",
+        "edgeTop": "#FFFFFF38",
+        "edgeBottom": "#FFFFFF0A",
+        "haze": "#FFFFFF1F"
+      },
+      "$description": "Overdrive Blue — PROPOSAL"
+    },
+    "ember": {
+      "$type": "ao.skin",
+      "$value": {
+        "scheme": "dark",
+        "background": "#120B08",
+        "raised": "#1D130E",
+        "glass": "#22160FB8",
+        "border": "#FFD9C717",
+        "textPrimary": "#F6F0EB",
+        "textSecondary": "#B1A79F",
+        "textTertiary": "#968A82",
+        "accent": "#FF5A1F",
+        "onAccent": "#120B08",
+        "selected": "#3A1C10",
+        "success": "#3DDC97",
+        "warning": "#FFB020",
+        "error": "#FF4D5E",
+        "eligible": "#C8F04A",
+        "edgeTop": "#FFFFFF38",
+        "edgeBottom": "#FFFFFF0A",
+        "haze": "#FF5A1F24"
+      },
+      "$description": "Ember — the original AO accent on warm charcoal (D1)"
+    },
+    "bloom": {
+      "$type": "ao.skin",
+      "$value": {
+        "scheme": "light",
+        "background": "#F8EEF1",
+        "raised": "#FFF8FA",
+        "glass": "#FFFAFCB3",
+        "border": "#21141A1A",
+        "textPrimary": "#21141A",
+        "textSecondary": "#5D5156",
+        "textTertiary": "#73676C",
+        "accent": "#A82556",
+        "onAccent": "#FFFFFF",
+        "selected": "#F3DAE3",
+        "success": "#0B7A50",
+        "warning": "#8F5200",
+        "error": "#BE1730",
+        "eligible": "#4E6B00",
+        "edgeTop": "#FFFFFFB3",
+        "edgeBottom": "#1212160F",
+        "haze": "#1212160F"
+      },
+      "$description": "Bloom — PROPOSAL"
+    },
+    "backdrop": {
+      "$type": "ao.skin",
+      "$value": {
+        "scheme": "dark",
+        "background": "#2A2A2D",
+        "raised": "#3B3B3E",
+        "glass": "#07070AD6",
+        "border": "#FFFFFF1F",
+        "textPrimary": "#F4F3F0",
+        "textSecondary": "#BBBBB9",
+        "textTertiary": "#A7A7A6",
+        "accent": "#FFFFFF",
+        "onAccent": "#07070A",
+        "selected": "#565659",
+        "success": "#3DDC97",
+        "warning": "#FFB020",
+        "error": "#FF8A94",
+        "eligible": "#C8F04A",
+        "edgeTop": "#FFFFFF38",
+        "edgeBottom": "#FFFFFF0A",
+        "haze": "#FFFFFF1F"
+      },
+      "$description": "Personal Backdrop — PROPOSAL"
+    }
+  }
+}

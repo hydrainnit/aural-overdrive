@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Aural Overdrive</string>
+<key>CFBundleDisplayName</key><string>Aural Overdrive</string>
+<key>CFBundleIdentifier</key><string>app.auraloverdrive.player</string>
+<key>CFBundleExecutable</key><string>aural-overdrive</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>11.0</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.music</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSSupportsAutomaticGraphicsSwitching</key><true/>
+<key>NSDocumentsFolderUsageDescription</key><string>To read the music in the folder you choose.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>To read the music in the folder you choose.</string>
+<key>NSDesktopFolderUsageDescription</key><string>To read the music in the folder you choose.</string>
+<key>NSRemovableVolumesUsageDescription</key><string>To read the music in the folder you choose.</string>
+<key>NSNetworkVolumesUsageDescription</key><string>To read the music in the folder you choose.</string>
+</dict></plist>
