@@ -24,7 +24,7 @@ struct Live {
     // Field order matters: the surface goes before the window it draws to.
     surface: wgpu::Surface<'static>, conf: wgpu::SurfaceConfiguration, win: Arc<Window>, ui: Ui, st: State, media: Option<MediaControls>,
     last: Instant, focused: bool, hidden: bool, dirty: bool, mods: ModifiersState, click: (Instant, (f32, f32)), edge: Option<ResizeDirection>, shown: bool,
-    said: (Option<u64>, bool, i64), devices_at: Instant, over: bool, mini: Option<Mini>, inst: wgpu::Instance, ask_mini: Option<bool>, /** open it once the main window has settled */ mini_soon: Option<Instant>,
+    said: (Option<u64>, bool, i64), devices_at: Instant, over: bool, /** the last frame was held back */ held: bool, mini: Option<Mini>, inst: wgpu::Instance, ask_mini: Option<bool>, /** open it once the main window has settled */ mini_soon: Option<Instant>,
 }
 /// The floating capsule. It shares the renderer, the text cache and the player with the main window.
 struct Mini { surface: wgpu::Surface<'static>, conf: wgpu::SurfaceConfiguration, win: Arc<Window>, ctx: ui::Ctx, last: Instant, notch: views::mini::Notch, clear: bool, open: bool, anchor: views::mini::Anchor, /** top left of the open card */ to: (f64, f64), size: (f32, f32), at: (f64, f64), moved: Instant, click: (Instant, (f32, f32)), shown: bool }
@@ -70,11 +70,11 @@ impl App {
         let mut st = State::new(ao_engine::Engine::new, Arc::new(move || { let _ = p.send_event(Msg::Wake); }));
         st.scan();
         if std::env::args().any(|a| a == "--play") && st.now.is_some() { st.toggle(); }
-        let st_notch = st.set.notch || std::env::args().any(|a| a == "--mini");
+        let st_notch = (cfg!(target_os = "macos") && st.set.notch) || std::env::args().any(|a| a == "--mini");
         let mut media = MediaControls::new(PlatformConfig { display_name: NAME, dbus_name: "aural_overdrive", hwnd: hwnd(&win) }).ok();
         let p = self.proxy.clone();
         if let Some(m) = &mut media { let _ = m.attach(move |e| { let _ = p.send_event(Msg::Media(e)); }); }
-        Ok(Live { surface, conf, win, ui: Ui::new(g), st, media, last: Instant::now(), focused: true, hidden: false, dirty: true, mods: Default::default(), click: (Instant::now() - Duration::from_secs(9), (0.0, 0.0)), edge: None, shown: false, said: (None, false, -1), devices_at: Instant::now(), over: false, mini: None, inst, ask_mini: None, mini_soon: st_notch.then(Instant::now) })
+        Ok(Live { surface, conf, win, ui: Ui::new(g), st, media, last: Instant::now(), focused: true, hidden: false, dirty: true, mods: Default::default(), click: (Instant::now() - Duration::from_secs(9), (0.0, 0.0)), edge: None, shown: false, said: (None, false, -1), devices_at: Instant::now(), over: false, held: false, mini: None, inst, ask_mini: None, mini_soon: st_notch.then(Instant::now) })
     }
 }
 #[cfg(windows)]
@@ -131,7 +131,7 @@ impl ApplicationHandler<Msg> for App {
 
 impl Live {
     fn touch(&mut self) { self.dirty = true; if !self.hidden { self.win.request_redraw(); } }
-    fn background(&mut self) { self.last = Instant::now(); if self.mini.is_none() { self.st.pump(&mut self.ui.g); } self.tell(); }
+    fn background(&mut self) { self.last = Instant::now(); self.ui.g.rest(); if self.mini.is_none() { self.st.pump(&mut self.ui.g); } self.tell(); }
     /// Physical pixels per logical one, with the listener's own size on top, never so large that the layout breaks.
     fn scale(&self) -> f32 { let sf = self.win.scale_factor() as f32; (sf * self.st.set.ui_scale.clamp(0.7, 1.6)).min((self.conf.width as f32 / 940.0).max(sf * 0.7)).min((self.conf.height as f32 / 600.0).max(sf * 0.7)) }
 
@@ -419,17 +419,20 @@ impl Live {
         let m = self.ui.inp.mouse;
         self.edge = if cfg!(windows) && !self.win.is_maximized() && self.win.fullscreen().is_none() && !self.ui.inp.down { use ResizeDirection::*; let (l, r, t, b) = (m.0 < 5.0 && m.0 >= 0.0, m.0 > w - 5.0, m.1 < 5.0 && m.1 >= 0.0, m.1 > h - 5.0); match (l, r, t, b) { (true, _, true, _) => Some(NorthWest), (_, true, true, _) => Some(NorthEast), (true, _, _, true) => Some(SouthWest), (_, true, _, true) => Some(SouthEast), (true, ..) => Some(West), (_, true, ..) => Some(East), (_, _, true, _) => Some(North), (_, _, _, true) => Some(South), _ => None } } else { None };
         self.ui.begin(w, h, k, dt);
+        let sheet = self.ui.g.atlas_epoch;
         let (f, cmds) = views::draw(&mut self.ui, &mut self.st);
         self.ui.end();
         let want = std::mem::take(&mut self.ui.wants);
         self.st.want_art(want);
         self.win.set_cursor(match self.edge { Some(d) => CursorIcon::from(d), None => match self.ui.cursor { Cursor::Arrow => CursorIcon::Default, Cursor::Hand => CursorIcon::Pointer, Cursor::Text => CursorIcon::Text } });
-        match self.surface.get_current_texture() {
+        // Letters placed before the sheet was changed point at nothing now: keep the last picture and draw again.
+        self.held = !self.held && self.ui.g.atlas_epoch != sheet;
+        if self.held { self.dirty = true; } else { match self.surface.get_current_texture() {
             Ok(t) => { let v = t.texture.create_view(&Default::default()); self.ui.g.render(&v, self.conf.width, self.conf.height, &f, &self.ui.dl); self.win.pre_present_notify(); t.present(); }
             Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => { self.surface.configure(&self.ui.g.device, &self.conf); self.dirty = true; }
             Err(wgpu::SurfaceError::OutOfMemory) => return true,
             Err(_) => {}
-        }
+        } }
         #[cfg(debug_assertions)]
         if !self.shown && std::env::var_os("AO_DIALOG").is_some() { self.command(WinCmd::AddFolder); }
         if !self.shown { self.shown = true; self.win.set_visible(true); self.win.focus_window(); }

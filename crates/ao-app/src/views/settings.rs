@@ -92,7 +92,7 @@ fn look(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
         if q.clicked { st.set.skin = key.to_string(); st.save_soon(); }
     }
     y += skin::SKINS.len().div_ceil(n) as f32 * 118.0 + 14.0;
-    let (c, c2, used) = pair(r, y, 330.0, 334.0);
+    let (c, c2, used) = pair(r, y, 330.0, 342.0);
     panel(ui, c);
     let x = c.x + 22.0; let cw = c.w - 44.0;
     ui.text(x, c.y + 18.0, "Colour", TITLE, s.ink);
@@ -123,7 +123,7 @@ fn look(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     if let Some(v) = dial(ui, "uis", rect(x, c.y + 140.0, cw, 40.0), "Interface size", &format!("{:.0} %", v * 100.0), (v - 0.8) / 0.7) { st.more.scale_drag = Some(((0.8 + v * 0.7) * 20.0).round() / 20.0); }
     if !ui.inp.down { if let Some(v) = st.more.scale_drag.take() { st.set.ui_scale = v; st.save_soon(); } }
     if switch(ui, "hdr", rect(x, c.y + 204.0, cw, 50.0), "Tint page titles", "Large headings take a hint of the cover’s colour", st.set.header_tint).0 { st.set.header_tint = !st.set.header_tint; st.save_soon(); }
-    if switch(ui, "rm", rect(x, c.y + 262.0, cw, 50.0), "Reduce motion", "Stops the drift, the beat pulses and the leaning sleeve", st.set.reduce_motion).0 { st.set.reduce_motion = !st.set.reduce_motion; st.save_soon(); }
+    if switch(ui, "rm", rect(x, c.y + 270.0, cw, 50.0), "Reduce motion", "Stops the drift, the beat pulses and the leaning sleeve", st.set.reduce_motion).0 { st.set.reduce_motion = !st.set.reduce_motion; st.save_soon(); }
     y += used;
     y - y0
 }

@@ -47,8 +47,11 @@ fn surround_folds_and_renders_for_headphones() {
         e.set_next(Some(spec(2, Path::new("ao:speaker/4/6"))));
         assert_eq!(until_finished(&e), [1, 2]);
         let t = t.lock().unwrap();
-        let p = power(&t, 2);
-        let (a, b) = (power(&t[..t.len() / 2], 2), power(&t[t.len() / 2..], 2));
+        // How much silence surrounds the two tones depends on how busy the computer is, so halve only the sound.
+        let (from, to) = (t.iter().position(|x| x.abs() > 1e-4).unwrap() / 2 * 2, t.iter().rposition(|x| x.abs() > 1e-4).unwrap() / 2 * 2 + 2);
+        let t = &t[from..to];
+        let p = power(t, 2);
+        let (a, b) = (power(&t[..t.len() / 4 * 2], 2), power(&t[t.len() / 4 * 2..], 2));
         assert!(a[1] > a[0] * 1.5 && b[0] > b[1] * 1.5, "{headphones} {p:?} {a:?} {b:?}");
         assert_eq!(e.status().path.unwrap().verdict, Verdict::Processed);
     }

@@ -6,6 +6,7 @@
 @group(0) @binding(7) var blur_tex: texture_2d<f32>;
 @group(0) @binding(8) var data: texture_2d<f32>;
 @group(0) @binding(9) var hist: texture_2d<f32>;
+@group(0) @binding(10) var pictures: texture_2d<f32>;
 
 struct I {
     @location(0) rect: vec4f, @location(1) clip: vec4f, @location(2) uv: vec4f, @location(3) c0: vec4f, @location(4) c1: vec4f,
@@ -71,12 +72,12 @@ fn over(dst: vec4f, src: vec4f) -> vec4f { return src + dst * (1.0 - src.a); }
     let ty = clamp(v.p.y / v.rect.w, 0.0, 1.0);
 
     if (kind == 2u || kind == 10u) {
-        let a = textureSampleLevel(atlas, smp, v.uv, 0.0).a;
+        let a = textureSampleLevel(atlas, smp, v.uv, 0.0).r;
         var c = v.c0;
         if (kind == 10u) { c = mix(v.c0, v.c1, smoothstep(v.ex.x - v.ex.y, v.ex.x + v.ex.y, frag.x)); }
         out = vec4f(c.rgb, 1.0) * c.a * a;
     } else if (kind == 3u) {
-        out = textureSampleLevel(atlas, smp, v.uv, 0.0) * v.c0.a;
+        out = textureSampleLevel(pictures, smp, v.uv, 0.0) * v.c0.a;
     } else if (kind == 1u) {
         let s = v.k.y;
         let d = rbox(q, half, v.edge.w + s * 0.5);

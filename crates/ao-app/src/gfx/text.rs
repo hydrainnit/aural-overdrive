@@ -138,7 +138,7 @@ impl Text {
             let mut pad = vec![0u8; (pw * ph * 4) as usize];
             for y in 0..h as usize { let d = ((y + 1) * pw as usize + 1) * 4; pad[d..d + w as usize * 4].copy_from_slice(&px[y * w as usize * 4..(y + 1) * w as usize * 4]); }
             if !color { for p in pad.chunks_exact_mut(4) { p[0] = 255; p[1] = 255; p[2] = 255; } }
-            Cell { uv: g.atlas_put(pw, ph, &pad), off: [(i.placement.left - 1) as f32 / k, (-i.placement.top - 1) as f32 / k], size: [pw as f32 / k, ph as f32 / k], color }
+            Cell { uv: g.atlas_put(pw, ph, &pad, color), off: [(i.placement.left - 1) as f32 / k, (-i.placement.top - 1) as f32 / k], size: [pw as f32 / k, ph as f32 / k], color }
         });
         if g.atlas_epoch != self.epoch { self.epoch = g.atlas_epoch; self.cells.clear(); self.halos.clear(); self.icons.clear(); }
         self.cells.insert(key, c);
@@ -167,7 +167,7 @@ impl Text {
             }
             let px: Vec<u8> = v.iter().flat_map(|a| [255, 255, 255, a.clamp(0.0, 255.0) as u8]).collect();
             let q = Q as f32;
-            Cell { uv: g.atlas_put(pw as u32, ph as u32, &px), off: [(i.placement.left as f32 - m as f32 * q) / k, (-i.placement.top as f32 - m as f32 * q) / k], size: [pw as f32 * q / k, ph as f32 * q / k], color: false }
+            Cell { uv: g.atlas_put(pw as u32, ph as u32, &px, false), off: [(i.placement.left as f32 - m as f32 * q) / k, (-i.placement.top as f32 - m as f32 * q) / k], size: [pw as f32 * q / k, ph as f32 * q / k], color: false }
         });
         if g.atlas_epoch != self.epoch { self.epoch = g.atlas_epoch; self.cells.clear(); self.halos.clear(); self.icons.clear(); }
         self.halos.insert(hk, c);
@@ -184,7 +184,7 @@ impl Text {
         resvg::render(&tree, resvg::tiny_skia::Transform::from_scale(s, s), &mut pm.as_mut());
         let mut d = pm.take();
         if !color { for p in d.chunks_exact_mut(4) { p[0] = 255; p[1] = 255; p[2] = 255; } }
-        let c = Cell { uv: g.atlas_put(px, h, &d), off: [0.0; 2], size: [px as f32 / self.scale, h as f32 / self.scale], color };
+        let c = Cell { uv: g.atlas_put(px, h, &d, color), off: [0.0; 2], size: [px as f32 / self.scale, h as f32 / self.scale], color };
         if g.atlas_epoch != self.epoch { self.epoch = g.atlas_epoch; self.cells.clear(); self.halos.clear(); self.icons.clear(); }
         self.icons.insert((id, px), c);
         c

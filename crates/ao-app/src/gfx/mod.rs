@@ -29,13 +29,34 @@ impl DrawList {
     }
 }
 
-const ATLAS: u32 = 3072;
-pub const LAYERS: u32 = 96;
+/// Letters need one byte a pixel; only the mark, emoji and the like are kept in colour. Both sheets start small and
+/// grow when a screen asks for more, so nothing is set aside that is not used.
+const LETTERS: (u32, u32) = (1024, 4096);
+const PICTURES: (u32, u32) = (512, 2048);
+/// Covers held at once: a step at a time, up to the most.
+const STEP: u32 = 24;
+const LAYERS: u32 = 96;
 pub const THUMB: u32 = ao_library::art::THUMB;
 pub const HERO: u32 = ao_library::art::FULL;
 pub const FMT: TextureFormat = TextureFormat::Bgra8Unorm;
 const AMB: TextureFormat = TextureFormat::Rgba16Float;
 pub const HIST_ROWS: u32 = 256;
+
+struct Sheet { t: Texture, size: u32, max: u32, bpp: u32, x: u32, y: u32, row: u32 }
+impl Sheet {
+    fn new(d: &Device, name: &str, (size, max): (u32, u32), bpp: u32) -> Sheet { Sheet { t: Self::make(d, name, size, bpp), size, max, bpp, x: 0, y: 0, row: 0 } }
+    fn make(d: &Device, name: &str, size: u32, bpp: u32) -> Texture { tex(d, name, size, size, 1, 1, if bpp == 1 { TextureFormat::R8Unorm } else { TextureFormat::Rgba8Unorm }, TextureUsages::COPY_DST | TextureUsages::TEXTURE_BINDING) }
+    /// Where a cell of this size goes, or None when the sheet is full.
+    fn place(&mut self, w: u32, h: u32) -> Option<(u32, u32)> {
+        if self.x + w > self.size { self.x = 0; self.y += self.row; self.row = 0; }
+        if self.x + w > self.size || self.y + h > self.size { return None; }
+        let at = (self.x, self.y);
+        self.x += w; self.row = self.row.max(h);
+        Some(at)
+    }
+    fn wipe(&mut self) { self.x = 0; self.y = 0; self.row = 0; }
+    fn grow(&mut self, d: &Device) -> bool { if self.size >= self.max { return false; } self.size = (self.size * 2).min(self.max); self.t = Self::make(d, "sheet", self.size, self.bpp); true }
+}
 
 struct Sized { scene: TextureView, amb: TextureView, blur: [TextureView; 3], main: BindGroup, back: BindGroup, blur_src: [BindGroup; 5], w: u32, h: u32 }
 
@@ -44,8 +65,8 @@ pub struct Gfx {
     room: RenderPipeline, back: RenderPipeline, quad: RenderPipeline, quad_out: RenderPipeline, vis: RenderPipeline, vis_out: RenderPipeline, down: RenderPipeline, up: RenderPipeline, copy: RenderPipeline,
     main_l: BindGroupLayout, back_l: BindGroupLayout, blur_l: BindGroupLayout,
     ubuf: Buffer, ibuf: Buffer, icap: usize, smp: Sampler,
-    atlas: Texture, thumbs: Texture, hero: [Texture; 2], data: Texture, hist: Texture,
-    shelf: (u32, u32, u32), pub atlas_epoch: u32,
+    letters: Sheet, pictures: Sheet, thumbs: Texture, layers: u32, hero: [Texture; 2], data: Texture, hist: Texture,
+    pub atlas_epoch: u32,
     lru: HashMap<u64, (u32, u64)>, free: Vec<u32>, pub frame_no: u64,
     sized: Option<Sized>, bare: Option<BindGroup>, pub adapter: String,
 }
@@ -70,7 +91,7 @@ impl Gfx {
         let s = |b| BindGroupLayoutEntry { binding: b, visibility: ShaderStages::FRAGMENT, ty: BindingType::Sampler(SamplerBindingType::Filtering), count: None };
         use TextureViewDimension::{D2, D2Array};
         let lay = |n, e: &[BindGroupLayoutEntry]| device.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some(n), entries: e });
-        let main_l = lay("main", &[u, s(1), t2(2, D2, true), t2(3, D2, true), t2(4, D2, true), t2(5, D2Array, true), t2(6, D2, true), t2(7, D2, true), t2(8, D2, false), t2(9, D2, true)]);
+        let main_l = lay("main", &[u, s(1), t2(2, D2, true), t2(3, D2, true), t2(4, D2, true), t2(5, D2Array, true), t2(6, D2, true), t2(7, D2, true), t2(8, D2, false), t2(9, D2, true), t2(10, D2, true)]);
         let back_l = lay("back", &[u, s(1), t2(2, D2, true), t2(3, D2, true)]);
         let blur_l = lay("blur", &[t2(0, D2, true), s(1)]);
         let attrs = vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4];
@@ -92,8 +113,8 @@ impl Gfx {
         let copy = pipe("copy", &blur_m, &blur_l, "vs", "copy", false, FMT, false);
         let cs = TextureUsages::COPY_DST | TextureUsages::TEXTURE_BINDING;
         let rgba = TextureFormat::Rgba8Unorm;
-        let atlas = tex(&device, "atlas", ATLAS, ATLAS, 1, 1, rgba, cs);
-        let thumbs = tex(&device, "thumbs", THUMB, THUMB, LAYERS, 4, rgba, cs);
+        let (letters, pictures) = (Sheet::new(&device, "letters", LETTERS, 1), Sheet::new(&device, "pictures", PICTURES, 4));
+        let thumbs = Self::shelf(&device, STEP);
         let hero = [0, 1].map(|_| tex(&device, "hero", HERO, HERO, 1, 9, rgba, cs));
         let data = tex(&device, "data", 256, 2, 1, 1, TextureFormat::R32Float, cs);
         let hist = tex(&device, "hist", 256, HIST_ROWS, 1, 1, TextureFormat::R8Unorm, cs);
@@ -102,35 +123,81 @@ impl Gfx {
         let icap = 4096;
         let ibuf = Self::inst_buf(&device, icap);
         let info = adapter.get_info();
-        Ok(Gfx { room, back, quad, quad_out, vis, vis_out, down, up, copy, main_l, back_l, blur_l, ubuf, ibuf, icap, smp, atlas, thumbs, hero, data, hist, shelf: (0, 0, 0), atlas_epoch: 0, lru: HashMap::new(), free: (0..LAYERS).rev().collect(), frame_no: 0, sized: None, bare: None, adapter: format!("{} ({:?})", info.name, info.backend), device, queue })
+        Ok(Gfx { room, back, quad, quad_out, vis, vis_out, down, up, copy, main_l, back_l, blur_l, ubuf, ibuf, icap, smp, letters, pictures, thumbs, layers: STEP, hero, data, hist, atlas_epoch: 0, lru: HashMap::new(), free: (0..STEP).rev().collect(), frame_no: 0, sized: None, bare: None, adapter: format!("{} ({:?})", info.name, info.backend), device, queue })
     }
     fn inst_buf(d: &Device, n: usize) -> Buffer { d.create_buffer(&BufferDescriptor { label: Some("inst"), size: (n * std::mem::size_of::<Inst>()) as u64, usage: BufferUsages::VERTEX | BufferUsages::COPY_DST, mapped_at_creation: false }) }
 
     fn write(&self, t: &Texture, mip: u32, x: u32, y: u32, layer: u32, w: u32, h: u32, bpp: u32, px: &[u8]) {
         self.queue.write_texture(TexelCopyTextureInfo { texture: t, mip_level: mip, origin: Origin3d { x, y, z: layer }, aspect: TextureAspect::All }, px, TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * bpp), rows_per_image: Some(h) }, Extent3d { width: w, height: h, depth_or_array_layers: 1 });
     }
-    /// Place an RGBA glyph or icon; returns its uv rect. Starts a fresh atlas when full.
-    /// Two clear pixels go around it. The atlas is reused without being wiped, so a bare gap would hold bits of
+    /// Place an RGBA glyph or icon; returns its uv rect. A full sheet grows, or starts afresh at its largest.
+    /// Two clear pixels go around it. A sheet is reused without being wiped, so a bare gap would hold bits of
     /// older letters, and smooth sampling at a cell's edge would draw them as hairlines around the text.
-    pub fn atlas_put(&mut self, w: u32, h: u32, px: &[u8]) -> [f32; 4] {
+    pub fn atlas_put(&mut self, w: u32, h: u32, px: &[u8], color: bool) -> [f32; 4] {
         const M: u32 = 2;
         let (pw, ph) = (w + 2 * M, h + 2 * M);
-        if w == 0 || h == 0 || pw > ATLAS || ph > ATLAS { return [0.0; 4]; }
-        let (mut x, mut y, mut row) = self.shelf;
-        if x + pw > ATLAS { x = 0; y += row; row = 0; }
-        if y + ph > ATLAS { self.atlas_epoch += 1; x = 0; y = 0; row = 0; }
-        let mut pad = vec![0u8; (pw * ph * 4) as usize];
-        let n = w as usize * 4;
-        for (i, r) in px.chunks_exact(n).take(h as usize).enumerate() { let d = ((i as u32 + M) * pw + M) as usize * 4; pad[d..d + n].copy_from_slice(r); }
-        self.write(&self.atlas, 0, x, y, 0, pw, ph, 4, &pad);
-        self.shelf = (x + pw, y, row.max(ph));
-        let a = ATLAS as f32;
+        let max = if color { PICTURES.1 } else { LETTERS.1 };
+        if w == 0 || h == 0 || pw > max || ph > max { return [0.0; 4]; }
+        let (x, y) = loop {
+            let s = if color { &mut self.pictures } else { &mut self.letters };
+            if let Some(p) = s.place(pw, ph) { break p; }
+            let grown = s.grow(&self.device);
+            self.fresh(grown);
+        };
+        let s = if color { &self.pictures } else { &self.letters };
+        let b = s.bpp as usize;
+        let mut pad = vec![0u8; (pw * ph) as usize * b];
+        for (i, r) in px.chunks_exact(w as usize * 4).take(h as usize).enumerate() {
+            let d = ((i as u32 + M) * pw + M) as usize * b;
+            if b == 4 { pad[d..d + r.len()].copy_from_slice(r); } else { for (o, p) in pad[d..].iter_mut().zip(r.chunks_exact(4)) { *o = p[3]; } }
+        }
+        self.write(&s.t, 0, x, y, 0, pw, ph, s.bpp, &pad);
+        let a = s.size as f32;
         [(x + M) as f32 / a, (y + M) as f32 / a, (x + M + w) as f32 / a, (y + M + h) as f32 / a]
     }
-    /// For the screenshot run: fill the atlas with solid pixels, the worst neighbours a letter can have.
-    pub fn atlas_dirty(&self) { self.write(&self.atlas, 0, 0, 0, 0, ATLAS, ATLAS, 4, &vec![255; (ATLAS * ATLAS * 4) as usize]); }
-    /// Between frames only: start over before the atlas overflows, so letters already placed in a frame are never overwritten.
-    pub fn atlas_tidy(&mut self) { if self.shelf.1 > ATLAS * 6 / 10 { self.shelf = (0, 0, 0); self.atlas_epoch += 1; } }
+    /// Forget every placed cell. `made`: a texture was replaced, so what points at the old one is made again.
+    fn fresh(&mut self, made: bool) { self.letters.wipe(); self.pictures.wipe(); self.atlas_epoch += 1; if made { self.rebind(); } }
+    fn rebind(&mut self) { self.bare = None; if let Some(mut s) = self.sized.take() { s.main = self.bind(&s.amb, &s.blur[0]); self.sized = Some(s); } }
+    /// For the screenshot run: fill the sheets with solid pixels, the worst neighbours a letter can have.
+    pub fn atlas_dirty(&self) { for s in [&self.letters, &self.pictures] { self.write(&s.t, 0, 0, 0, 0, s.size, s.size, s.bpp, &vec![255; (s.size * s.size * s.bpp) as usize]); } }
+    /// Between frames only: make room before a sheet overflows, so letters already placed in a frame are never overwritten.
+    pub fn atlas_tidy(&mut self) {
+        let d = self.device.clone();
+        let (mut full, mut made) = (false, false);
+        for s in [&mut self.letters, &mut self.pictures] { if s.y + s.row > s.size * 7 / 10 { full = true; made |= s.grow(&d); } }
+        if full { self.fresh(made); }
+        if self.frame_no % 1200 == 1199 { self.thumbs_trim(); }
+    }
+    /// The window is out of sight: let go of everything that is as large as the window. It is made again when it returns.
+    pub fn rest(&mut self) { self.sized = None; }
+
+    fn shelf(d: &Device, n: u32) -> Texture { tex(d, "thumbs", THUMB, THUMB, n, 4, TextureFormat::Rgba8Unorm, TextureUsages::COPY_DST | TextureUsages::COPY_SRC | TextureUsages::TEXTURE_BINDING) }
+    /// Move the covers to a texture with room for `n`, most recently drawn first.
+    fn thumbs_to(&mut self, n: u32) {
+        let new = Self::shelf(&self.device, n);
+        let mut v: Vec<(u64, u32, u64)> = self.lru.iter().map(|(k, x)| (*k, x.0, x.1)).collect();
+        v.sort_by_key(|x| std::cmp::Reverse(x.2));
+        v.truncate(n as usize);
+        let mut e = self.device.create_command_encoder(&Default::default());
+        self.lru.clear();
+        for (to, (k, from, at)) in v.iter().enumerate() {
+            for m in 0..4 {
+                let part = |t, z| TexelCopyTextureInfo { texture: t, mip_level: m, origin: Origin3d { x: 0, y: 0, z }, aspect: TextureAspect::All };
+                e.copy_texture_to_texture(part(&self.thumbs, *from), part(&new, to as u32), Extent3d { width: THUMB >> m, height: THUMB >> m, depth_or_array_layers: 1 });
+            }
+            self.lru.insert(*k, (to as u32, *at));
+        }
+        self.queue.submit([e.finish()]);
+        self.free = (v.len() as u32..n).rev().collect();
+        self.thumbs = new; self.layers = n;
+        self.rebind();
+    }
+    /// Give covers back that nothing has drawn for some time.
+    fn thumbs_trim(&mut self) {
+        let live = self.lru.values().filter(|x| x.1 + 3600 > self.frame_no).count() as u32;
+        let n = (live + 4).next_multiple_of(STEP).clamp(STEP, LAYERS);
+        if n < self.layers { self.thumbs_to(n); }
+    }
     fn mips(&self, t: &Texture, layer: u32, n: u32, img: &RgbaImage) {
         let mut cur = Cow::Borrowed(img);
         for m in 0..n {
@@ -147,6 +214,8 @@ impl Gfx {
     pub fn thumb(&mut self, key: u64) -> Option<u32> { let f = self.frame_no; self.lru.get_mut(&key).map(|e| { e.1 = f; e.0 }) }
     pub fn thumb_put(&mut self, key: u64, img: &RgbaImage) {
         if self.lru.contains_key(&key) { return; }
+        // A cover seen lately is worth more room rather than being loaded again.
+        if self.free.is_empty() && self.layers < LAYERS && self.lru.values().map(|x| x.1).min().is_some_and(|f| f + 1800 > self.frame_no) { self.thumbs_to(self.layers + STEP); }
         let layer = match self.free.pop() { Some(l) => l, None => {
             // Evict the least recently drawn cover, never one from the last frames.
             let Some((&k, &(l, f))) = self.lru.iter().min_by_key(|(_, v)| v.1) else { return };
@@ -162,9 +231,10 @@ impl Gfx {
 
     fn bind(&self, amb: &TextureView, blur: &TextureView) -> BindGroup {
         fn tv(b: u32, t: &TextureView) -> BindGroupEntry<'_> { BindGroupEntry { binding: b, resource: BindingResource::TextureView(t) } }
-        let (ha, hb, at_v, da_v, hi_v) = (view(&self.hero[0]), view(&self.hero[1]), view(&self.atlas), view(&self.data), view(&self.hist));
+        let (ha, hb, at_v, da_v, hi_v) = (view(&self.hero[0]), view(&self.hero[1]), view(&self.letters.t), view(&self.data), view(&self.hist));
+        let pi_v = view(&self.pictures.t);
         let th_v = self.thumbs.create_view(&TextureViewDescriptor { dimension: Some(TextureViewDimension::D2Array), ..Default::default() });
-        self.device.create_bind_group(&BindGroupDescriptor { label: None, layout: &self.main_l, entries: &[BindGroupEntry { binding: 0, resource: self.ubuf.as_entire_binding() }, BindGroupEntry { binding: 1, resource: BindingResource::Sampler(&self.smp) }, tv(2, &ha), tv(3, &hb), tv(4, &at_v), tv(5, &th_v), tv(6, amb), tv(7, blur), tv(8, &da_v), tv(9, &hi_v)] })
+        self.device.create_bind_group(&BindGroupDescriptor { label: None, layout: &self.main_l, entries: &[BindGroupEntry { binding: 0, resource: self.ubuf.as_entire_binding() }, BindGroupEntry { binding: 1, resource: BindingResource::Sampler(&self.smp) }, tv(2, &ha), tv(3, &hb), tv(4, &at_v), tv(5, &th_v), tv(6, amb), tv(7, blur), tv(8, &da_v), tv(9, &hi_v), tv(10, &pi_v)] })
     }
     fn resize(&mut self, w: u32, h: u32) {
         let d = &self.device;
@@ -173,8 +243,6 @@ impl Gfx {
         let scene = at("scene", 1, FMT);
         let amb = at("amb", 4, AMB);
         let blur = [at("b4", 4, FMT), at("b8", 8, FMT), at("b16", 16, FMT)];
-        let half = at("b2", 2, FMT);
-        let _ = half;
         let (ha, hb) = (view(&self.hero[0]), view(&self.hero[1]));
         fn tv(b: u32, t: &TextureView) -> BindGroupEntry<'_> { BindGroupEntry { binding: b, resource: BindingResource::TextureView(t) } }
         let ub = BindGroupEntry { binding: 0, resource: self.ubuf.as_entire_binding() };
