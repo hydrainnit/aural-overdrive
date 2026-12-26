@@ -34,6 +34,7 @@ pub const GLIDE: Spring = Spring { response: 0.52, damp: 1.0 };
 pub const NAV: Spring = Spring { response: 0.38, damp: 0.86 };
 pub const SLOW: Spring = Spring { response: 1.3, damp: 1.0 };
 struct Anim { v: f32, vel: f32, seen: u64 }
+impl Ctx { pub fn at(&self) -> f32 { self.time } }
 /// Everything that belongs to one window. Two windows share the renderer and swap this.
 #[derive(Default)]
 pub struct Ctx { pub inp: Input, anims: HashMap<Id, Anim>, scrolls: HashMap<Id, Scroll>, blocks: Vec<(u8, Rect)>, blocks_next: Vec<(u8, Rect)>, active: Option<Id>, focus: Option<Id>, tick: u64, pub moving: bool, w: f32, h: f32, time: f32 }
@@ -67,13 +68,50 @@ pub struct Ui {
     pub wants: HashSet<u64>,
     /// How panels are made (0 glass, 1 solid, 2 line), and how much of the bottom the player covers.
     pub surface: usize, pub foot: f32, /** colour of page titles */ pub head: Rgba,
-    pub edit: Option<(Id, String)>, grab: Option<(Id, f64, f32)>, pub secret: bool,
+    pub edit: Option<(Id, String)>, grab: Option<(Id, f64, f32)>, pub secret: bool, /** only while screenshots are being checked */ pub audit: Option<Audit>,
+}
+
+/// What was drawn where, so a test can find things that collide.
+#[derive(Default)]
+pub struct Audit { panels: Vec<(u32, Rect)>, items: Vec<(u32, Rect, String, bool)> }
+impl Audit {
+    fn found(&self, w: f32, h: f32) -> Vec<String> {
+        let mut v = vec![];
+        let r = |r: &Rect| format!("{:.0},{:.0} {:.0}x{:.0}", r.x, r.y, r.w, r.h);
+        for (l, i, n, ctl) in &self.items {
+            if i.x < -1.0 || i.y < -1.0 || i.r() > w + 1.0 || i.b() > h + 1.0 { v.push(format!("off the window: {n} [{}]", r(i))); }
+            // The smallest panel that holds the middle of the item is the one it belongs to.
+            let home = self.panels.iter().filter(|(pl, p)| pl == l && p.has((i.cx(), i.cy())) && p.w * p.h > i.w * i.h * 1.05).min_by(|a, b| (a.1.w * a.1.h).total_cmp(&(b.1.w * b.1.h)));
+            if let Some((_, p)) = home {
+                let gap = (i.x - p.x).min(p.r() - i.r()).min(i.y - p.y).min(p.b() - i.b());
+                if gap < if p.h < 70.0 { 3.0 } else if *ctl { 11.0 } else { 9.0 } { v.push(format!("{gap:.0} px from the edge of its card: {n} [{}] in [{}]", r(i), r(p))); }
+            }
+        }
+        for (k, a) in self.items.iter().enumerate() { for b in &self.items[k + 1..] {
+            if a.0 != b.0 { continue; }
+            let o = a.1.and(b.1);
+            // Words belong inside their own button.
+            if a.3 != b.3 { let (c, t) = if a.3 { (a, b) } else { (b, a) }; if c.1.pad(-3.0, -3.0, -3.0, -3.0).and(t.1) == t.1 || c.2 == "slider" { continue; } }
+            if o.w > 3.0 && o.h > 3.0 { v.push(format!("overlap {:.0}x{:.0}: {} [{}] with {} [{}]", o.w, o.h, a.2, r(&a.1), b.2, r(&b.1))); }
+        } }
+        v
+    }
 }
 
 impl Ui {
+    pub fn audit_report(&mut self) -> Vec<String> { let (w, h) = (self.w, self.h); self.audit.replace(Audit::default()).map_or(vec![], |a| a.found(w, h)) }
+    fn seen(&mut self, r: Rect, n: &str, ctl: bool) {
+        if self.audit.is_none() || self.fade < 0.35 { return; }
+        // Things partly scrolled out of view are not mistakes.
+        let c = self.clip();
+        if r.x < c.x - 0.5 && c.x > 0.0 || r.y < c.y || r.b() > c.b() || r.r() > c.r() + 0.5 && c.r() < self.w { return; }
+        let l = self.dl.layer as u32 * 8 + self.level as u32;
+        if let Some(a) = &mut self.audit { a.items.push((l, r, n.to_string(), ctl)); }
+    }
+    fn seen_panel(&mut self, r: Rect) { if self.fade > 0.35 && r.w > 150.0 && r.h > 50.0 { let l = self.dl.layer as u32 * 8 + self.level as u32; if let Some(a) = &mut self.audit { a.panels.push((l, r)); } } }
     pub fn new(g: Gfx) -> Self {
         Ui { g, t: Text::new(), dl: DrawList::default(), inp: Input::default(), skin: skin::load("nightshift"), w: 0.0, h: 0.0, dt: 0.016, time: 0.0, tick: 0, anims: HashMap::new(), scrolls: HashMap::new(), clip: vec![], fade: 1.0, level: 0,
-            blocks: vec![], blocks_next: vec![], active: None, focus: None, cursor: Cursor::Arrow, moving: false, still: false, claimed: false, wants: HashSet::new(), surface: 0, foot: 130.0, head: [1.0; 4], edit: None, grab: None, secret: false }
+            blocks: vec![], blocks_next: vec![], active: None, focus: None, cursor: Cursor::Arrow, moving: false, still: false, claimed: false, wants: HashSet::new(), surface: 0, foot: 130.0, head: [1.0; 4], edit: None, grab: None, secret: false, audit: None }
     }
     pub fn begin(&mut self, w: f32, h: f32, scale: f32, dt: f32) {
         self.w = w; self.h = h; self.dt = dt.clamp(0.0005, 0.05); self.time += self.dt; self.tick += 1;
@@ -118,6 +156,8 @@ impl Ui {
         if (a.v - to).abs() < eps && a.vel.abs() < eps * 8.0 { a.v = to; a.vel = 0.0; } else { self.moving = true; }
         a.v
     }
+    /// Where a spring is now, without moving it.
+    pub fn anim_now(&self, k: Id) -> f32 { self.anims.get(&k).map_or(0.0, |a| a.v) }
     pub fn on(&mut self, k: Id, on: bool) -> f32 { self.anim(k, on as u8 as f32, SNAP).clamp(0.0, 1.2) }
 
     // ---- clipping and hit testing
@@ -153,6 +193,7 @@ impl Ui {
     pub fn grad(&mut self, r: Rect, rad: f32, top: Rgba, bottom: Rgba) { let mut i = self.inst(r); i.c0 = top; i.c1 = bottom; i.edge = [0.0, 0.0, 0.0, rad]; self.put(i); }
     /// Fill plus the brand's lit edge.
     pub fn card(&mut self, r: Rect, rad: f32, c: Rgba, boost: f32) {
+        self.seen_panel(r);
         let rad = self.round(r, rad);
         let mut i = self.inst(r);
         let (s, f) = (self.skin, self.fade);
@@ -172,6 +213,7 @@ impl Ui {
     pub fn glow(&mut self, r: Rect, rad: f32, soft: f32, c: Rgba) { let mut i = self.inst(r); i.c0 = c; i.edge = [0.0, 0.0, 0.0, rad]; i.k = [1.0, soft, 0.0, 0.0]; i.ex[3] = 0.75; self.put(i); }
     /// Frosted panel over the content layer. Only valid on layers above 0.
     pub fn glass(&mut self, r: Rect, rad: f32, tint: f32, boost: f32) {
+        self.seen_panel(r);
         let rad = self.round(r, rad);
         if self.surface > 0 {
             let s = self.skin;
@@ -225,41 +267,62 @@ impl Ui {
     /// Draw a shaped run with its top-left at (x, y). `scale` grows it around the left edge.
     pub fn run(&mut self, s: &Rc<Shaped>, x: f32, y: f32, c: Rgba, scale: f32) { self.run_with(s, x, y, scale, scale == 1.0, |_, _| Some((c, None))); }
     /// Per-glyph styling: `f(glyph index, glyph x)` gives a colour and an optional fill edge (second colour, edge x, softness).
-    pub fn run_with(&mut self, s: &Rc<Shaped>, x: f32, y: f32, scale: f32, snap: bool, mut f: impl FnMut(usize, f32) -> Option<(Rgba, Option<(Rgba, f32, f32)>)>) {
+    pub fn run_with(&mut self, s: &Rc<Shaped>, x: f32, y: f32, scale: f32, snap: bool, mut f: impl FnMut(usize, f32) -> Option<(Rgba, Option<(Rgba, f32, f32)>)>) { self.run_lift(s, x, y, scale, snap, |n, gx| f(n, gx).map(|(c, e)| (c, e, 0.0))) }
+    /// As `run_with`, with a vertical shift for each letter.
+    pub fn run_lift(&mut self, s: &Rc<Shaped>, x: f32, y: f32, scale: f32, snap: bool, mut f: impl FnMut(usize, f32) -> Option<(Rgba, Option<(Rgba, f32, f32)>, f32)>) {
         let k = self.t.scale;
         let (x, y) = if snap { ((x * k).round() / k, (y * k).round() / k) } else { (x, y) };
         if !self.visible(rect(x - 40.0, y - 40.0, s.w * scale + 80.0, s.h * scale + 80.0)) { return; }
+        let mut ink = (f32::MAX, f32::MAX, 0f32, 0f32);
+        let mut faint = true;
         for (n, gl) in s.glyphs.iter().enumerate() {
             let Some(cell) = self.t.cell(&mut self.g, gl.key) else { continue };
-            let Some((c, fill)) = f(n, gl.x) else { continue };
-            let mut i = self.inst(rect(x + (gl.x + cell.off[0]) * scale, y + (gl.y + cell.off[1]) * scale, cell.size[0] * scale, cell.size[1] * scale));
+            let Some((c, fill, dy)) = f(n, gl.x) else { continue };
+            let mut i = self.inst(rect(x + (gl.x + cell.off[0]) * scale, y + (gl.y + cell.off[1]) * scale + dy, cell.size[0] * scale, cell.size[1] * scale));
+            if self.audit.is_some() { let q = i.rect; ink = (ink.0.min(q[0] + 1.0), ink.1.min(q[1] + 1.0), ink.2.max(q[0] + q[2] - 1.0), ink.3.max(q[1] + q[3] - 1.0)); faint &= c[3] < 0.3; }
             i.uv = cell.uv; i.c0 = c; i.k[0] = if cell.color { 3.0 } else { 2.0 };
             if let (Some((c1, edge, soft)), false) = (fill, cell.color) { i.c1 = c; i.c0 = c1; i.ex[0] = edge; i.ex[1] = soft; i.k[0] = 10.0; }
             self.put(i);
         }
+        if self.audit.is_some() && ink.2 > 0.0 && !faint { let n = format!("“{}”", self.t.said(s)); self.seen(rect(ink.0, ink.1, ink.2 - ink.0, ink.3 - ink.1), &n, false); }
     }
-    /// Text bent around a circle, centred on `at` radians clockwise from the top.
+    /// Text bent around a circle, centred on `at` radians clockwise from the top. Joined letters turn together.
     pub fn arc_text(&mut self, s: &Rc<Shaped>, cx: f32, cy: f32, rad: f32, at: f32, mut f: impl FnMut(usize) -> (Rgba, f32)) {
         let start = at - s.w / rad * 0.5;
         for (n, gl) in s.glyphs.iter().enumerate() {
             let Some(cell) = self.t.cell(&mut self.g, gl.key) else { continue };
             let (c, lift) = f(n);
-            let an = start + (gl.x + gl.w * 0.5) / rad;
-            let (lx, ly) = (cell.off[0] + cell.size[0] * 0.5 - gl.w * 0.5, cell.off[1] + cell.size[1] * 0.5 - rad - lift);
+            let mid = gl.gx + gl.gw * 0.5;
+            let an = start + mid / rad;
+            let (lx, ly) = (gl.x + cell.off[0] + cell.size[0] * 0.5 - mid, cell.off[1] + cell.size[1] * 0.5 - rad - lift);
             let (px, py) = (cx + lx * an.cos() - ly * an.sin(), cy + lx * an.sin() + ly * an.cos());
             let mut i = self.inst(rect(px - cell.size[0] * 0.5, py - cell.size[1] * 0.5, cell.size[0], cell.size[1]));
             i.uv = cell.uv; i.c0 = c; i.k[0] = if cell.color { 3.0 } else { 2.0 }; i.ex[0] = if an == 0.0 { 1e-6 } else { an };
             self.put(i);
         }
     }
-    /// Each glyph moved and grown on its own: `f` gives colour, vertical shift and scale.
+    /// Each letter moved and grown on its own: `f` gives colour, vertical shift and scale. Letters that belong
+    /// together (marks on their base, joined-up words) share one move, so no script falls apart.
     pub fn run_free(&mut self, s: &Rc<Shaped>, x: f32, y: f32, mut f: impl FnMut(usize, f32) -> (Rgba, f32, f32)) {
         for (n, gl) in s.glyphs.iter().enumerate() {
             let Some(cell) = self.t.cell(&mut self.g, gl.key) else { continue };
-            let (c, dy, k) = f(n, gl.x + gl.w * 0.5);
-            let mid = x + gl.x + gl.w * 0.5;
-            let mut i = self.inst(rect(mid + (cell.off[0] - gl.w * 0.5) * k, y + gl.y + dy + cell.off[1] * k, cell.size[0] * k, cell.size[1] * k));
+            let c0 = gl.gx + gl.gw * 0.5;
+            let (c, dy, k) = f(n, c0);
+            let mut i = self.inst(rect(x + c0 + (gl.x + cell.off[0] - c0) * k, y + gl.y + dy + cell.off[1] * k, cell.size[0] * k, cell.size[1] * k));
             i.uv = cell.uv; i.c0 = c; i.k[0] = if cell.color { 3.0 } else { 2.0 };
+            self.put(i);
+        }
+    }
+    /// The run as soft light behind itself, the whole of it scaled by `sc`. `f` gives colour (alpha is strength), vertical shift and scale, as in `run_free`.
+    pub fn halo(&mut self, s: &Rc<Shaped>, x: f32, y: f32, sc: f32, soft: f32, add: f32, mut f: impl FnMut(usize, f32) -> (Rgba, f32, f32)) {
+        for (n, gl) in s.glyphs.iter().enumerate() {
+            let c0 = gl.gx + gl.gw * 0.5;
+            let (c, dy, k) = f(n, c0);
+            let k = k * sc;
+            if c[3] < 0.004 { continue; }
+            let Some(cell) = self.t.halo(&mut self.g, gl.key, soft) else { continue };
+            let mut i = self.inst(rect(x + c0 * sc + (gl.x + cell.off[0] - c0) * k, y + gl.y * sc + dy + cell.off[1] * k, cell.size[0] * k, cell.size[1] * k));
+            i.uv = cell.uv; i.c0 = c; i.k[0] = 2.0; i.ex[3] = add;
             self.put(i);
         }
     }
@@ -311,6 +374,7 @@ impl Ui {
     // ---- widgets
     pub fn icon_button(&mut self, k: Id, i: Icon, cx: f32, cy: f32, size: f32, on: bool) -> bool {
         let r = rect(cx - size * 0.95, cy - size * 0.95, size * 1.9, size * 1.9);
+        self.seen(r.scale(0.7), &format!("icon {}", i as usize), true);
         let x = self.button(k, r);
         let h = self.on(k ^ 1, x.hover);
         let p = self.anim(k ^ 2, if x.held { 0.86 } else { 1.0 }, SURGE);
@@ -327,6 +391,7 @@ impl Ui {
         let (tw, h) = (self.t.width(label, st), 38.0);
         let w = tw + 36.0 + if icon.is_some() { 22.0 } else { 0.0 };
         let r = rect(x, y, w, h);
+        self.seen(r, &format!("button {label}"), true);
         let q = self.button(k, r);
         let (hv, p) = (self.on(k ^ 1, q.hover), self.anim(k ^ 2, if q.held { 0.965 } else { 1.0 }, SURGE));
         let s = self.skin;
@@ -341,6 +406,7 @@ impl Ui {
         let st = style(Face::Medium, 12.0);
         let w = self.t.width(label, st) + 24.0;
         let r = rect(x, y, w, 28.0);
+        self.seen(r, &format!("chip {label}"), true);
         let q = self.button(k, r);
         let (h, o) = (self.on(k ^ 1, q.hover), self.on(k ^ 2, on).min(1.0));
         let s = self.skin;
@@ -354,6 +420,7 @@ impl Ui {
         let ws: Vec<f32> = labels.iter().map(|l| self.t.width(l, st) + 28.0).collect();
         let total: f32 = ws.iter().sum::<f32>() + 6.0;
         let s = self.skin;
+        self.seen(rect(x, y, total, 34.0), &format!("tabs {}", labels[0]), true);
         self.card(rect(x, y, total, 34.0), 17.0, a(s.ink, 0.05), 0.0);
         let sx: f32 = ws[..sel].iter().sum();
         let (tx, tw) = (self.anim(k ^ 1, sx, NAV), self.anim(k ^ 2, ws[sel], NAV));
@@ -373,6 +440,7 @@ impl Ui {
     }
     pub fn toggle(&mut self, k: Id, x: f32, y: f32, on: bool) -> bool {
         let r = rect(x, y, 42.0, 24.0);
+        self.seen(r, "switch", true);
         let q = self.button(k, r);
         let t = self.anim(k ^ 1, on as u8 as f32, NAV);
         let s = self.skin;
@@ -383,6 +451,7 @@ impl Ui {
     /// Horizontal slider, 0..1. Returns a new value while dragged.
     pub fn slider(&mut self, k: Id, r: Rect, v: f32) -> Option<f32> {
         let q = self.button(k, rect(r.x - 6.0, r.cy() - 11.0, r.w + 12.0, 22.0));
+        self.seen(r, "slider", true);
         let h = self.on(k ^ 1, q.hover || q.held);
         let s = self.skin;
         let th = 3.0 + 2.0 * h;
@@ -409,6 +478,7 @@ impl Ui {
             self.edit = Some((k, t));
             return None;
         }
+        self.seen(r, "number", true);
         let q = self.button(k, r);
         let h = self.on(k ^ 1, q.hover || q.held);
         self.card(r, r.h / 2.0, a(s.ink, 0.04 + 0.05 * h), 0.05 * h);
@@ -426,6 +496,7 @@ impl Ui {
     }
     /// Single-line text field. Returns true when the text changed.
     pub fn field(&mut self, k: Id, r: Rect, value: &mut String, hint: &str, icon: Option<Icon>) -> bool {
+        self.seen(r, &format!("field {hint}"), true);
         let q = self.touch(k, r);
         if q.hover { self.cursor = Cursor::Text; }
         if q.hover && self.inp.pressed { self.focus = Some(k); }
@@ -444,7 +515,7 @@ impl Ui {
             if !t.is_empty() { value.push_str(&t); changed = true; }
             if self.inp.keys.iter().any(|(k, _)| *k == Key::Back) { changed |= value.pop().is_some(); }
         }
-        let w = if value.is_empty() { self.text(x, y, hint, st, s.ink3); 0.0 } else { self.push_clip(rect(x, r.y, r.r() - x - 14.0, r.h), 0.0); let show = if secret { "•".repeat(value.chars().count()) } else { value.clone() }; let run = self.t.shape(&show, st, None); let room = r.r() - x - 16.0; let off = if on { (run.w - room).max(0.0) } else { 0.0 }; self.run(&run, x - off, y, s.ink, 1.0); self.pop_clip(); run.w - off };
+        let w = if value.is_empty() { self.text_in(x, y, r.r() - x - 14.0, hint, st, s.ink3); 0.0 } else { self.push_clip(rect(x, r.y, r.r() - x - 14.0, r.h), 0.0); let show = if secret { "•".repeat(value.chars().count()) } else { value.clone() }; let run = self.t.shape(&show, st, None); let room = r.r() - x - 16.0; let off = if on { (run.w - room).max(0.0) } else { 0.0 }; self.run(&run, x - off, y, s.ink, 1.0); self.pop_clip(); run.w - off };
         if on { self.moving = true; let b = (self.time * 1.9).fract() < 0.55; if b { self.fill(rect(x + w + 1.5, r.cy() - 9.0, 1.5, 18.0), 0.7, s.accent); } }
         changed
     }

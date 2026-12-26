@@ -110,16 +110,25 @@ impl Gfx {
         self.queue.write_texture(TexelCopyTextureInfo { texture: t, mip_level: mip, origin: Origin3d { x, y, z: layer }, aspect: TextureAspect::All }, px, TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * bpp), rows_per_image: Some(h) }, Extent3d { width: w, height: h, depth_or_array_layers: 1 });
     }
     /// Place an RGBA glyph or icon; returns its uv rect. Starts a fresh atlas when full.
+    /// Two clear pixels go around it. The atlas is reused without being wiped, so a bare gap would hold bits of
+    /// older letters, and smooth sampling at a cell's edge would draw them as hairlines around the text.
     pub fn atlas_put(&mut self, w: u32, h: u32, px: &[u8]) -> [f32; 4] {
-        if w == 0 || h == 0 || w > ATLAS || h > ATLAS { return [0.0; 4]; }
+        const M: u32 = 2;
+        let (pw, ph) = (w + 2 * M, h + 2 * M);
+        if w == 0 || h == 0 || pw > ATLAS || ph > ATLAS { return [0.0; 4]; }
         let (mut x, mut y, mut row) = self.shelf;
-        if x + w + 1 > ATLAS { x = 0; y += row + 1; row = 0; }
-        if y + h + 1 > ATLAS { self.atlas_epoch += 1; x = 0; y = 0; row = 0; }
-        self.write(&self.atlas, 0, x, y, 0, w, h, 4, px);
-        self.shelf = (x + w + 1, y, row.max(h));
+        if x + pw > ATLAS { x = 0; y += row; row = 0; }
+        if y + ph > ATLAS { self.atlas_epoch += 1; x = 0; y = 0; row = 0; }
+        let mut pad = vec![0u8; (pw * ph * 4) as usize];
+        let n = w as usize * 4;
+        for (i, r) in px.chunks_exact(n).take(h as usize).enumerate() { let d = ((i as u32 + M) * pw + M) as usize * 4; pad[d..d + n].copy_from_slice(r); }
+        self.write(&self.atlas, 0, x, y, 0, pw, ph, 4, &pad);
+        self.shelf = (x + pw, y, row.max(ph));
         let a = ATLAS as f32;
-        [x as f32 / a, y as f32 / a, (x + w) as f32 / a, (y + h) as f32 / a]
+        [(x + M) as f32 / a, (y + M) as f32 / a, (x + M + w) as f32 / a, (y + M + h) as f32 / a]
     }
+    /// For the screenshot run: fill the atlas with solid pixels, the worst neighbours a letter can have.
+    pub fn atlas_dirty(&self) { self.write(&self.atlas, 0, 0, 0, 0, ATLAS, ATLAS, 4, &vec![255; (ATLAS * ATLAS * 4) as usize]); }
     /// Between frames only: start over before the atlas overflows, so letters already placed in a frame are never overwritten.
     pub fn atlas_tidy(&mut self) { if self.shelf.1 > ATLAS * 6 / 10 { self.shelf = (0, 0, 0); self.atlas_epoch += 1; } }
     fn mips(&self, t: &Texture, layer: u32, n: u32, img: &RgbaImage) {

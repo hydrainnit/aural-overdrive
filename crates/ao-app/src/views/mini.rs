@@ -52,8 +52,13 @@ fn rim(ui: &mut Ui, r: Rect, rad: f32, f: f32, c: [f32; 4]) {
     }
 }
 
+/// Where the closed capsule sits inside the window: its middle, measured from the window's, and whether it hangs
+/// from the bottom edge because the card opened upwards. Keeping it there means it never jumps when the window changes size.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Anchor { pub dx: f32, pub up: bool }
+
 /// Draw it. Returns what the window should do and whether it wants to be open.
-pub fn draw(ui: &mut Ui, st: &mut State, notch: Notch, clear: bool) -> (Frame, Vec<MiniCmd>, bool) {
+pub fn draw(ui: &mut Ui, st: &mut State, notch: Notch, clear: bool, an: Anchor) -> (Frame, Vec<MiniCmd>, bool) {
     let mut cmd = vec![];
     let theme = skin::load(&st.set.skin);
     ui.skin = shell::dress(st, theme);
@@ -64,12 +69,17 @@ pub fn draw(ui: &mut Ui, st: &mut State, notch: Notch, clear: bool) -> (Frame, V
     let (small, big) = sizes(notch);
     let pad = if clear && !notch.on { 10.0 } else { 0.0 };
     let full = rect(0.0, 0.0, ui.w, ui.h);
-    let want = full.has(ui.inp.mouse);
+    let room = ui.w - 2.0 * pad;
+    let (uw, uh) = (ui.w, ui.h);
+    let place = move |k: f32, w: f32, h: f32| rect((uw - w) / 2.0 + (an.dx * (1.0 - k)).clamp(-(room - w).max(0.0) / 2.0, (room - w).max(0.0) / 2.0), if an.up { uh - pad - h } else { pad }, w, h);
+    let size = move |k: f32| ((small.0 + (big.0 - small.0) * k).min(room), (small.1 + (big.1 - small.1) * k).min(uh - 2.0 * pad));
+    // Only the capsule itself reacts, not the clear part of the window around it.
+    let was = ui.anim_now(id("mini-open", 0)).clamp(0.0, 1.0);
+    let want = if clear { let (w, h) = size(was); let r = place(was, w, h); r.pad(-4.0, if notch.on { -20.0 } else { -4.0 }, -4.0, -4.0).has(ui.inp.mouse) && (full.has(ui.inp.mouse) || notch.on) } else { full.has(ui.inp.mouse) };
     let stay = ui.anim(id("mini-open", 0), want as u8 as f32, if want { NAV } else { GLIDE }).clamp(0.0, 1.0);
-    // The window grows in one step; the capsule moves inside it.
-    let (tw, th) = (small.0 + (big.0 - small.0) * stay, small.1 + (big.1 - small.1) * stay);
-    let (w, h) = (tw.min(ui.w - 2.0 * pad), th.min(ui.h - 2.0 * pad));
-    let r = if clear { rect((ui.w - w) / 2.0, pad, w, h) } else { full };
+    let (w, h) = size(stay);
+    let r = if clear { place(stay, w, h) } else { full };
+    st.more.mini_at = r;
     let rad = if !clear { 0.0 } else if notch.on { 14.0 + 12.0 * stay } else { 30.0 - 4.0 * stay };
     let body = if notch.on { rect(r.x, r.y - rad, r.w, r.h + rad) } else { r };
     if pad > 0.0 { ui.shadow(body, rad, 9.0, 3.0, 0.35); }

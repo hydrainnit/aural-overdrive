@@ -33,9 +33,9 @@ pub fn page(ui: &mut Ui, st: &mut State, np: f32, cmd: &mut Vec<WinCmd>) {
                 }
                 if st.lyrics.as_ref().is_some_and(|l| l.synced) {
                     ui.fade = base * k * show;
-                    let ws: f32 = lyrics::STYLES.iter().map(|x| ui.t.width(x.0, style(Face::Medium, 12.0)) + 30.0).sum();
-                    let mut x = w / 2.0 - ws / 2.0;
-                    for (i, (name, _)) in lyrics::STYLES.iter().enumerate() { let (hit, cw) = ui.chip(id("ly-style", i as u64), x, body.b() - 30.0, name, ls == i); if hit { st.set.lyric_style = i; st.save_soon(); } x += cw + 6.0; }
+                    let names: Vec<&str> = lyrics::ORDER.iter().map(|i| lyrics::STYLES[*i].0).collect();
+                    let sel = lyrics::ORDER.iter().position(|i| *i == ls).unwrap_or(0);
+                    if let Some(i) = ribbon(ui, "ly-style", rect(body.x, body.b() - 30.0, body.w, 28.0), &names, sel) { st.set.lyric_style = lyrics::ORDER[i]; st.save_soon(); }
                 }
             }
             2 => {
@@ -119,7 +119,7 @@ fn sleeve(ui: &mut Ui, st: &mut State, t: &Track, r: Rect, secs: f64, has: bool)
         let run = ui.t.fit(&up, style(Face::Expanded, size).lead(1.15), d);
         ui.run(&run, c.x - 14.0 * (1.0 - e), y, s.ink, 1.0);
         ui.text_in(c.x, y + run.h + 5.0, d, &format!("{}   {}", show_artists(&t.artist), if t.album == t.title { "" } else { &t.album }), style(Face::Medium, 15.5), s.ink2);
-        if let Some(l) = st.lyrics.clone() { lyrics::cascade(ui, st, &l, rect(c.r() + r.w * 0.07, r.y - 20.0, r.r() - c.r() - r.w * 0.07, r.h + 20.0), secs, (r.h * 0.052).clamp(28.0, 50.0) * st.set.lyric_size); }
+        if let Some(l) = st.lyrics.clone() { lyrics::cascade(ui, st, &l, rect(c.r() + r.w * 0.07, r.y - 20.0, r.r() - c.r() - r.w * 0.07, r.h + 20.0), secs, (r.h * 0.052).clamp(28.0, 50.0) * st.set.lyric_size, true); }
     }
     if side < 0.99 {
         ui.fade = old * (1.0 - side) * e;

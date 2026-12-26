@@ -14,6 +14,13 @@ pub fn run(dir: &str, only: Option<&str>) {
     let first = lib.tracks.iter().find(|t| t.title.contains(&track)).or(lib.tracks.first()).map(|t| t.id);
     let at: f64 = std::env::var("AO_AT").ok().and_then(|x| x.parse().ok()).unwrap_or(62.0);
     let mut size = (1320.0f32, 840.0f32);
+    // `AO_LYRICS=<file.lrc>` stands in for the track's own words.
+    let words = std::env::var("AO_LYRICS").ok().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| ao_library::lyrics::parse(&t, "test"));
+    // `AO_AUDIT=1` reports what collides on every screen.
+    let checked = std::env::var_os("AO_AUDIT").is_some();
+    if checked { ui.audit = Some(Default::default()); }
+    // Anything sampled outside a letter's own cell shows up at once on a dirty atlas.
+    ui.g.atlas_dirty();
     // `AO_SHARD=1/3` takes every third picture, so several runs can share the work.
     let shard: Option<(usize, usize)> = std::env::var("AO_SHARD").ok().and_then(|x| x.split_once('/').map(|(a, b)| (a.parse().unwrap_or(0), b.parse().unwrap_or(1))));
     let scroll = std::cell::Cell::new(0.0f32);
@@ -29,12 +36,15 @@ pub fn run(dir: &str, only: Option<&str>) {
         loop {
             let dt = last.elapsed().as_secs_f32().max(0.004); last = Instant::now();
             st.pump(&mut ui.g);
+            if words.is_some() { st.lyrics = words.clone(); st.lyrics_state = LyricState::Ready; }
             ui.begin(size.0, size.1, 1.5, dt);
             if down > 0.0 && t0.elapsed().as_secs_f32() > 0.2 { ui.scroll_to(crate::ui::id("page-scroll", st.view_n), down); }
+            if checked { ui.audit_report(); }
             let (f, _) = views::draw(&mut ui, st);
             ui.end();
             let w = std::mem::take(&mut ui.wants); st.want_art(w);
             if t0.elapsed().as_secs_f32() > secs {
+                if checked { for l in ui.audit_report() { println!("AUDIT {name}: {l}"); } }
                 // The light and the visualizers follow the cover, whatever the theme.
                 let off = (0..4).flat_map(|i| (0..3).map(move |c| (i, c))).map(|(i, c)| (f.pal[i][c] - st.pal.c[i][c]).abs()).fold(0.0, f32::max);
                 if off > 0.12 { println!("COLOURS {name}: off by {off:.2}"); }
@@ -111,6 +121,32 @@ pub fn run(dir: &str, only: Option<&str>) {
     st.go(View::Listen); go("15-large-listen", &mut st, 1.4, size, away);
     st.open = true; go("15-large-now", &mut st, 1.6, size, away);
     st.open = false;
+    // Every page in every layout, at the smallest window and a common one.
+    if let Some(a) = lib.albums.iter().max_by_key(|a| a.tracks.len()) {
+        let ar = lib.artists.iter().max_by_key(|a| a.tracks.len()).map(|a| a.key).unwrap_or(0);
+        for (z, sz) in [("s", (940.0, 600.0)), ("m", (1280.0, 800.0))] { for (i, l) in views::LAYOUTS.iter().enumerate() {
+            st.set.layout = i;
+            for (n, v) in [("listen", View::Listen), ("library", View::Library), ("search", View::Search), ("scopes", View::Scope), ("sound", View::Sound), ("you", View::You), ("settings", View::Settings), ("album", View::Album(a.key)), ("artist", View::Artist(ar))] {
+                st.go(v); go(&format!("30-{}-{n}-{z}", l.0.to_lowercase()), &mut st, 1.0, sz, away);
+            }
+            st.panel = true; st.go(View::Library); go(&format!("30-{}-queue-{z}", l.0.to_lowercase()), &mut st, 1.2, sz, away); st.panel = false;
+        } }
+        // Whole pages at once, so nothing hides below the fold. Studio leaves a page the least width.
+        for (z, i, sz) in [("rail", 0usize, (940.0, 2300.0)), ("studio", 3, (940.0, 2600.0)), ("wide", 0, (1700.0, 2000.0))] {
+            st.set.layout = i;
+            for (n, t) in views::SET_TABS.iter().enumerate() { st.go(View::Settings); st.more.set_tab = n; go(&format!("31-{z}-set-{}", t.to_lowercase()), &mut st, 0.9, sz, away); }
+            st.more.set_tab = 0;
+            st.set.headphones = true; st.set.speakers = 12;
+            for n in 0..4 { st.go(View::Sound); st.more.sound_tab = n; go(&format!("31-{z}-sound-{n}"), &mut st, 0.9, sz, away); }
+            st.more.sound_tab = 0; st.set.headphones = false;
+            for n in 0..8 { st.go(View::Library); st.tab = n; go(&format!("31-{z}-lib-{n}"), &mut st, 0.9, sz, away); }
+            st.tab = 0;
+            for (n, v) in [("listen", View::Listen), ("search", View::Search), ("you", View::You), ("album", View::Album(a.key)), ("artist", View::Artist(ar))] { st.go(v); go(&format!("31-{z}-{n}"), &mut st, 0.9, sz, away); }
+            st.go(View::Listen); st.more.edit_home = true; go(&format!("31-{z}-arrange"), &mut st, 0.9, sz, away); st.more.edit_home = false;
+            st.more.who = true; go(&format!("31-{z}-people"), &mut st, 0.9, sz, away); st.more.who = false;
+        }
+        st.set.layout = 0;
+    }
     // The capsule, closed and open, over a plain ground.
     let mut ctx = crate::ui::Ctx::default();
     for (n, notch, at) in [("float", views::mini::Notch::default(), (-100.0, -100.0)), ("float-open", Default::default(), (200.0, 60.0)), ("notch", views::mini::Notch { on: true, w: 180.0, h: 32.0 }, (-100.0, -100.0)), ("notch-open", views::mini::Notch { on: true, w: 180.0, h: 32.0 }, (200.0, 60.0))] {
@@ -122,7 +158,7 @@ pub fn run(dir: &str, only: Option<&str>) {
             let dt = last.elapsed().as_secs_f32().max(0.004); last = Instant::now();
             st.pump(&mut ui.g); ui.inp.mouse = at; st.listen.update(&st.engine, &ui.g, dt);
             ui.begin(z.0, z.1, 2.0, dt);
-            let (f, _, _) = views::mini::draw(&mut ui, &mut st, notch, true);
+            let (f, _, _) = views::mini::draw(&mut ui, &mut st, notch, true, Default::default());
             ui.end(); let w = std::mem::take(&mut ui.wants); st.want_art(w);
             if t0.elapsed().as_secs_f32() > 1.4 { ui.g.capture_bare((z.0 * 2.0) as u32, (z.1 * 2.0) as u32, &f, &ui.dl).save(format!("{dir}/23-mini-{n}.png")).expect("save"); break; }
             ui.g.frame_no += 1; std::thread::sleep(Duration::from_millis(12));

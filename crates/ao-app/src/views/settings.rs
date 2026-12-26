@@ -42,6 +42,8 @@ pub fn chips(ui: &mut Ui, k: &str, r: Rect, items: &[&str], sel: usize) -> (Opti
     (hit, y - r.y + 36.0)
 }
 
+fn chips_h(ui: &mut Ui, w: f32, items: &[&str]) -> f32 { let (mut x, mut n) = (0.0, 1.0); for l in items { let cw = ui.t.width(l, style(Face::Medium, 12.0)) + 24.0; if x + cw > w + 1.0 { x = 0.0; n += 1.0; } x += cw + 7.0; } n * 36.0 }
+
 fn look(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     let s = ui.skin;
     let mut y = y0;
@@ -57,7 +59,7 @@ fn look(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
         ui.fill(b, 12.0, a(s.ink, 0.05 + 0.03 * h)); ui.outline(b, 12.0, if on { s.accent } else { a(s.ink, 0.12 + 0.2 * h) }, if on { 2.0 } else { 1.0 });
         let (c, d) = (if on { s.accent } else { s.ink2 }, a(s.ink, 0.14));
         let u = b.w / 100.0;
-        let mut bar = |ui: &mut Ui, x: f32, y: f32, w: f32, h: f32, c: [f32; 4]| ui.fill(rect(b.x + x * u, b.y + y * u, w * u, h * u), (w.min(h) * u * 0.45).min(4.0), c);
+        let bar = |ui: &mut Ui, x: f32, y: f32, w: f32, h: f32, c: [f32; 4]| ui.fill(rect(b.x + x * u, b.y + y * u, w * u, h * u), (w.min(h) * u * 0.45).min(4.0), c);
         match i {
             0 => { bar(ui, 6.0, 7.0, 7.0, 48.0, c); bar(ui, 20.0, 46.0, 72.0, 9.0, c); for k in 0..3 { bar(ui, 20.0 + k as f32 * 25.0, 10.0, 21.0, 21.0, d); } }
             1 => { bar(ui, 6.0, 6.0, 88.0, 7.0, c); bar(ui, 6.0, 47.0, 88.0, 9.0, c); for k in 0..3 { bar(ui, 9.0 + k as f32 * 29.0, 19.0, 23.0, 21.0, d); } }
@@ -90,9 +92,7 @@ fn look(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
         if q.clicked { st.set.skin = key.to_string(); st.save_soon(); }
     }
     y += skin::SKINS.len().div_ceil(n) as f32 * 118.0 + 14.0;
-    let half = (r.w - 20.0) / 2.0;
-    let ch = 330.0;
-    let c = rect(r.x, y, half, ch);
+    let (c, c2, used) = pair(r, y, 330.0, 334.0);
     panel(ui, c);
     let x = c.x + 22.0; let cw = c.w - 44.0;
     ui.text(x, c.y + 18.0, "Colour", TITLE, s.ink);
@@ -109,7 +109,7 @@ fn look(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     ui.text(x, c.y + 204.0, "Reading the cover", HEAD, s.ink);
     if let (Some(i), _) = ui.segments(id("cov", 0), x, c.y + 228.0, &["Adaptive", "Dominant", "Vibrant"], st.set.cover_mode.min(2) as usize) { st.set.cover_mode = i as u8; st.save_soon(); }
     ui.text_in(x, c.y + 276.0, cw, ["Four colours from the artwork, as they are", "Mostly the cover’s main colour, in different depths", "The same colours, turned up"][st.set.cover_mode.min(2) as usize], BODY, s.ink3);
-    let c = rect(r.x + half + 20.0, y, half, ch);
+    let c = c2;
     panel(ui, c);
     let x = c.x + 22.0;
     ui.text(x, c.y + 18.0, "Interface", TITLE, s.ink);
@@ -124,7 +124,7 @@ fn look(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     if !ui.inp.down { if let Some(v) = st.more.scale_drag.take() { st.set.ui_scale = v; st.save_soon(); } }
     if switch(ui, "hdr", rect(x, c.y + 204.0, cw, 50.0), "Tint page titles", "Large headings take a hint of the cover’s colour", st.set.header_tint).0 { st.set.header_tint = !st.set.header_tint; st.save_soon(); }
     if switch(ui, "rm", rect(x, c.y + 262.0, cw, 50.0), "Reduce motion", "Stops the drift, the beat pulses and the leaning sleeve", st.set.reduce_motion).0 { st.set.reduce_motion = !st.set.reduce_motion; st.save_soon(); }
-    y += ch + 20.0;
+    y += used;
     y - y0
 }
 
@@ -139,8 +139,10 @@ fn react(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
         if let Some(v) = dial(ui, "room", rect(c.x + 22.0, c.y + 172.0, c.w - 44.0, 40.0), "Artwork light", &format!("{:.0} %", st.set.room / 1.4 * 100.0), st.set.room / 1.4) { st.set.room = v * 1.4; st.save_soon(); }
     }
     y += c.h + 20.0;
-    let half = (r.w - 20.0) / 2.0;
-    let c = rect(r.x, y, half, 300.0);
+    let half = pair(r, y, 1.0, 1.0).0.w;
+    let names: Vec<&str> = lyrics::ORDER.iter().map(|i| lyrics::STYLES[*i].0).collect();
+    let oy = chips_h(ui, half - 44.0, &names) - 36.0;
+    let (c, c2, used) = pair(r, y, 300.0, 268.0 + oy.max(0.0));
     panel(ui, c);
     let (x, cw) = (c.x + 22.0, c.w - 44.0);
     ui.text(x, c.y + 18.0, "What moves it", TITLE, s.ink);
@@ -148,32 +150,31 @@ fn react(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     wrap(ui, x, c.y + 104.0, cw, ["Kick drums and bass lines", "Guitars, keys and the body of a song", "Cymbals, strings and air", "The whole band at once", "Where singing sits"][st.set.focus.min(4) as usize], BODY, s.ink3);
     if let Some(v) = dial(ui, "sens", rect(x, c.y + 142.0, cw, 40.0), "How strongly", &format!("{:.0} %", st.set.sens * 100.0), st.set.sens / 2.0) { st.set.sens = v * 2.0; st.save_soon(); }
     // The real signal, so the choice can be seen before leaving the page.
-    let m = rect(x, c.y + 210.0, cw, 66.0);
+    let m = rect(x, c.b() - 90.0, cw, 66.0);
     let n = 48;
     let (lo, hi) = [(8, 56), (80, 170), (178, 250), (8, 250), (96, 158)][st.set.focus.min(4) as usize];
     for i in 0..n { let b = i * 250 / n; let v = st.listen.spec[b]; let h = 3.0 + v * 60.0; let on = b >= lo && b < hi; ui.fill(rect(m.x + i as f32 * m.w / n as f32, m.b() - h, m.w / n as f32 - 2.0, h), 2.0, if on { mix(s.accent, s.ink, st.listen.kick.min(1.0) * 0.4) } else { a(s.ink, 0.16) }); }
-    let c = rect(r.x + half + 20.0, y, half, 300.0);
+    let c = c2;
     panel(ui, c);
     let x = c.x + 22.0;
     ui.text(x, c.y + 18.0, "Lyrics", TITLE, s.ink);
-    let names: Vec<&str> = lyrics::STYLES.iter().map(|x| x.0).collect();
-    if let (Some(i), _) = chips(ui, "lys", rect(x, c.y + 60.0, cw, 0.0), &names, st.set.lyric_style.min(5)) { st.set.lyric_style = i; st.save_soon(); }
-    let two = ui.t.width(&names.join(""), style(Face::Medium, 12.0)) + 24.0 * 6.0 + 35.0 > cw;
-    let oy = if two { 36.0 } else { 0.0 };
-    ui.text_in(x, c.y + 100.0 + oy, cw, lyrics::STYLES[st.set.lyric_style.min(5)].1, BODY, s.ink3);
+    let ls = st.set.lyric_style.min(lyrics::STYLES.len() - 1);
+    if let (Some(i), _) = chips(ui, "lys", rect(x, c.y + 60.0, cw, 0.0), &names, lyrics::ORDER.iter().position(|i| *i == ls).unwrap_or(0)) { st.set.lyric_style = lyrics::ORDER[i]; st.save_soon(); }
+    ui.text_in(x, c.y + 100.0 + oy, cw, lyrics::STYLES[ls].1, BODY, s.ink3);
     if let Some(v) = dial(ui, "lysz", rect(x, c.y + 128.0 + oy, cw, 40.0), "Size", &format!("{:.0} %", st.set.lyric_size * 100.0), (st.set.lyric_size - 0.6) / 0.9) { st.set.lyric_size = 0.6 + ((v * 0.9) * 20.0).round() / 20.0; st.save_soon(); }
     ui.text(x, c.y + 184.0 + oy, "Readings above characters", BODY, s.ink); if ui.toggle(id("ruby", 0), c.r() - 64.0, c.y + 181.0 + oy, st.set.ruby) { st.set.ruby = !st.set.ruby; st.save_soon(); }
     ui.text(x, c.y + 218.0 + oy, "Translations below", BODY, s.ink); if ui.toggle(id("trans", 0), c.r() - 64.0, c.y + 215.0 + oy, st.set.translate) { st.set.translate = !st.set.translate; st.save_soon(); }
-    y += 320.0;
-    let c = rect(r.x, y, r.w, 128.0);
+    y += used;
+    let slim = r.w < 700.0;
+    let c = rect(r.x, y, r.w, if slim { 192.0 } else { 128.0 });
     panel(ui, c);
     ui.text(c.x + 22.0, c.y + 18.0, "Mini player", TITLE, s.ink);
-    let col = (c.w - 64.0) / 2.0;
+    let col = if slim { c.w - 44.0 } else { (c.w - 64.0) / 2.0 };
     if switch(ui, "mvis", rect(c.x + 22.0, c.y + 58.0, col, 50.0), "Live spectrum", "Show the sound moving inside the capsule", st.set.mini_vis).0 { st.set.mini_vis = !st.set.mini_vis; st.save_soon(); }
-    let x = c.x + 42.0 + col;
-    if cfg!(target_os = "macos") { if switch(ui, "notch", rect(x, c.y + 58.0, col, 50.0), "Pin to the notch", "Grows out of the notch, or the top edge on other screens", st.set.notch).0 { st.set.notch = !st.set.notch; st.save_soon(); } }
-    else if switch(ui, "mauto", rect(x, c.y + 58.0, col, 50.0), "Open when AO is minimised", "The capsule takes over until AO comes back", st.set.mini_auto).0 { st.set.mini_auto = !st.set.mini_auto; st.save_soon(); }
-    y + 148.0 - y0
+    let (x, my) = if slim { (c.x + 22.0, c.y + 122.0) } else { (c.x + 42.0 + col, c.y + 58.0) };
+    if cfg!(target_os = "macos") { if switch(ui, "notch", rect(x, my, col, 50.0), "Pin to the notch", "Grows out of the notch, or the top edge on other screens", st.set.notch).0 { st.set.notch = !st.set.notch; st.save_soon(); } }
+    else if switch(ui, "mauto", rect(x, my, col, 50.0), "Open when AO is minimised", "The capsule takes over until AO comes back", st.set.mini_auto).0 { st.set.mini_auto = !st.set.mini_auto; st.save_soon(); }
+    y + c.h + 20.0 - y0
 }
 
 fn library(ui: &mut Ui, st: &mut State, r: Rect, y0: f32, cmd: &mut Vec<WinCmd>) -> f32 {
@@ -196,16 +197,20 @@ fn library(ui: &mut Ui, st: &mut State, r: Rect, y0: f32, cmd: &mut Vec<WinCmd>)
     if hit { cmd.push(WinCmd::AddFolder); }
     if !st.set.folders.is_empty() { let l = if st.scanning.is_some() { "Reading…" } else { "Check for changes" }; if ui.pill(id("rescan", 0), r.x + w + 10.0, y + 6.0, Some(Icon::Refresh), l, false).0 { st.scan(); } }
     y += 74.0;
-    let c = rect(r.x, y, r.w, 368.0);
+    const ART: &str = "Asks Apple’s public catalogue for the album, by title and artist. AO writes a copy, checks that the audio inside is identical, then puts it in place. If nothing matches well, the file is left alone and keeps AO’s own cover.";
+    let grow = (ui.t.shape(ART, BODY, Some(r.w - 124.0)).h - ui.t.shape("A", BODY, None).h * 2.0).max(0.0);
+    let c = rect(r.x, y, r.w, 372.0 + grow);
     panel(ui, c);
     let inner = rect(c.x + 22.0, c.y + 20.0, c.w - 44.0, 60.0);
+    // Everything under the first explanation moves down with its length.
+    let c = rect(c.x, c.y + grow, c.w, c.h - grow);
     let none = st.no_cover();
-    if switch(ui, "art", inner, "Find missing artwork and save it in the files", "Asks Apple’s public catalogue for the album, by title and artist. AO writes a copy, checks that the audio inside is identical, then puts it in place. If nothing matches well, the file is left alone and keeps AO’s own cover.", st.set.auto_art).0 {
+    if switch(ui, "art", inner, "Find missing artwork and save it in the files", ART, st.set.auto_art).0 {
         st.set.auto_art = !st.set.auto_art; st.save_soon();
         if st.set.auto_art { st.fetch_covers(); } else if let Some(j) = st.more.covers.take() { j.stop.store(true, Relaxed); }
     }
     let line = match &st.more.covers { Some(j) => { ui.moving = true; format!("Looking: {} of {}, {} found", j.done.load(Relaxed), j.total.load(Relaxed), j.good.load(Relaxed)) } None if none == 0 => "Every track has artwork".into(), None => format!("{} without artwork", count(none)) };
-    ui.text(inner.x, inner.y + 66.0, &line, MONO, s.ink3);
+    ui.text(inner.x, inner.y + 66.0 + grow, &line, MONO, s.ink3);
     if switch(ui, "aly", rect(inner.x, c.y + 126.0, inner.w, 50.0), "Find lyrics by itself", "When a file has none, AO asks LRCLIB. It sends the title, artist, album and length.", st.set.auto_lyrics).0 { st.set.auto_lyrics = !st.set.auto_lyrics; st.save_soon(); if st.set.auto_lyrics && st.lyrics.is_none() { st.find_lyrics(); } }
     if switch(ui, "ch-on", rect(inner.x, c.y + 194.0, inner.w, 50.0), "Charts on the home page", "Loads the most played songs from Apple Music’s public list. Nothing about you is sent.", st.set.charts).0 { st.set.charts = !st.set.charts; st.save_soon(); if st.set.charts { st.load_charts(); } else { st.more.charts.clear(); } }
     if st.set.charts { let place = COUNTRIES.iter().find(|c| c.0 == st.set.country).map(|c| c.1).unwrap_or(""); let w = ui.t.width(place, style(Face::Medium, 12.0)) + 24.0; if ui.chip(id("set-c", 0), inner.r() - 60.0 - w, c.y + 192.0, place, false).0 { st.menu = Some(Menu::Pick { what: Pick::Country, at: ui.inp.mouse, items: COUNTRIES.iter().map(|c| c.1.to_string()).collect(), sel: COUNTRIES.iter().position(|c| c.0 == st.set.country) }); } }
@@ -213,7 +218,7 @@ fn library(ui: &mut Ui, st: &mut State, r: Rect, y0: f32, cmd: &mut Vec<WinCmd>)
     ui.text_in(inner.x, c.y + 284.0, inner.w, "Measure every track once, so levels can be evened out by track or by album even when the files carry no gain tags", BODY, s.ink2);
     let l = match &st.more.measure { Some(j) => { ui.moving = true; format!("Measuring {} of {}. Stop", j.done.load(Relaxed), j.total.load(Relaxed)) } None => "Measure the library".into() };
     if ui.pill(id("measure", 0), inner.x, c.y + 312.0, None, &l, false).0 { st.measure_all(); }
-    y += c.h + 20.0;
+    y += c.h + grow + 20.0;
     y - y0
 }
 
@@ -229,7 +234,6 @@ fn connect(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     use ao_net::servers::Kind;
     let s = ui.skin;
     let mut y = y0;
-    let half = (r.w - 20.0) / 2.0;
     // Phone remote
     let c = rect(r.x, y, r.w, if st.more.remote.is_some() { 236.0 } else { 98.0 });
     panel(ui, c);
@@ -250,7 +254,7 @@ fn connect(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     y += c.h + 20.0;
     // Servers
     let nserv = st.more.servers.len();
-    let c = rect(r.x, y, r.w, 232.0 + nserv as f32 * 50.0);
+    let c = rect(r.x, y, r.w, 254.0 + nserv as f32 * 50.0);
     panel(ui, c);
     ui.text(c.x + 22.0, c.y + 18.0, "Your music server", TITLE, s.ink);
     ui.text_in(c.x + 22.0, c.y + 48.0, c.w - 44.0, "Stream a collection you host yourself: Navidrome, any Subsonic server, or Jellyfin", BODY, s.ink2);
@@ -275,7 +279,7 @@ fn connect(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     ui.text_in(c.x + 38.0 + w, ry + 120.0, c.w - w - 70.0, &st.more.note_server.clone(), BODY, s.ink2);
     y += c.h + 20.0;
     // Scrobbling
-    let c1 = rect(r.x, y, half, 330.0);
+    let (c1, c2, used) = pair(r, y, 330.0, 330.0);
     panel(ui, c1);
     let (x, cw) = (c1.x + 22.0, c1.w - 44.0);
     ui.text(x, c1.y + 18.0, "Scrobbling", TITLE, s.ink);
@@ -299,7 +303,6 @@ fn connect(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     ui.text_in(x, c1.y + 292.0, cw, &st.more.note_scrobble.clone(), BODY, s.ink3);
     if acc != st.more.accounts { st.more.accounts = acc; st.save_accounts(); }
     // Discord
-    let c2 = rect(r.x + half + 20.0, y, half, 330.0);
     panel(ui, c2);
     let x = c2.x + 22.0;
     let mut p = st.set.presence.clone();
@@ -316,7 +319,7 @@ fn connect(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     if let Some(n) = st.playing_now() { ui.text(x, c2.y + 230.0, "Friends will see", style(Face::Medium, 11.5), s.ink3); ui.text_in(x, c2.y + 248.0, cw, &ao_net::discord::fill(&p.line1, &n), HEAD, s.ink); ui.text_in(x, c2.y + 268.0, cw, &ao_net::discord::fill(&p.line2, &n), BODY, s.ink2); }
     ui.text_in(x, c2.y + 296.0, cw, "Also: {year} {genre} {path} {output} {lyric} {eq}", style(Face::Mono, 10.5), s.ink3);
     if p != st.set.presence { let was = st.set.presence.on; st.set.presence = p; st.save_soon(); if st.set.presence.on != was { st.link_discord(); if !st.set.presence.on { st.more.note_discord = "Off".into(); } } }
-    y += 350.0;
+    y += used;
     y - y0
 }
 
@@ -389,11 +392,16 @@ fn about(ui: &mut Ui, st: &mut State, r: Rect, y0: f32, cmd: &mut Vec<WinCmd>) -
     ui.text(c.x + 22.0, c.y + 146.0, "Look for updates when AO starts", BODY, s.ink); if ui.toggle(id("upd-a", 0), c.x + 280.0, c.y + 143.0, st.set.check_updates) { st.set.check_updates = !st.set.check_updates; st.save_soon(); }
     if nh > 0.0 { section(ui, c.x + 22.0, c.y + 186.0, "What changed"); ui.run(&z, c.x + 22.0, c.y + 208.0, s.ink2, 1.0); }
     y += c.h + 24.0;
+    ui.text(r.x, y, "Made by", TITLE, s.ink);
+    ui.text(r.x, y + 34.0, MAKER, style(Face::Expanded, 26.0), s.ink);
+    ui.text_in(r.x + 1.0, y + 70.0, r.w, "Idea, direction, brand and design", BODY, s.ink2);
+    y += 118.0;
     ui.text(r.x, y, "Made with", TITLE, s.ink);
     y += 38.0;
     for (n, l) in CREDITS { ui.text(r.x, y, n, style(Face::Medium, 13.0), s.ink); ui.text_in(r.x + 230.0, y, r.w - 230.0, l, BODY, s.ink2); y += 25.0; }
     y += 14.0;
-    y += wrap(ui, r.x, y, r.w, "AO’s player code was written for AO. Astra, by its authors, showed what a player like this could offer; none of its code or data is used here. The licence of every component ships with the app.", BODY, s.ink3) + 30.0;
+    y += wrap(ui, r.x, y, r.w, "The licence of every component ships with the app.", BODY, s.ink3) + 30.0;
     y - y0
 }
+const MAKER: &str = "hydrainnit";
 const CREDITS: [(&str, &str); 12] = [("Symphonia", "Decoding FLAC, ALAC, MP3, AAC, Vorbis and WAV. MPL 2.0"), ("FFmpeg", "Used only if you installed it, for formats Symphonia does not read. LGPL 2.1"), ("wgpu and winit", "Drawing and windows. MIT or Apache 2.0"), ("cosmic-text and swash", "Type. MIT or Apache 2.0"), ("resvg", "Icons. MIT or Apache 2.0"), ("Lofty", "Reading and writing tags. MIT or Apache 2.0"), ("RealFFT", "The mathematics behind every spectrum. MIT"), ("sofar", "Reading SOFA head measurements. MIT"), ("souvlaki", "Media keys and Now Playing. MIT"), ("LRCLIB", "Lyrics, contributed by its community"), ("Apple Music charts and catalogue", "Charts and missing artwork. Covers belong to their owners"), ("Typefaces", "Under the SIL Open Font Licence")];

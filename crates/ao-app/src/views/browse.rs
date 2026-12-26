@@ -5,7 +5,7 @@ use std::cmp::Reverse;
 pub const TOP: f32 = 58.0;
 
 /// Page heading in the brand's condensed display face.
-pub fn heading(ui: &mut Ui, x: f32, y: f32, max: f32, s: &str) { let c = ui.head; let t = s.to_uppercase(); let r = ui.t.fit(&t, DISPLAY, max); ui.run(&r, x, y, c, 1.0); }
+pub fn heading(ui: &mut Ui, x: f32, y: f32, max: f32, s: &str) { let c = ui.head; let t = s.to_uppercase(); let mut d = DISPLAY; while d.size > 48.0 && ui.t.width(&t, d) > max { d.size -= 2.0; } let r = ui.t.fit(&t, d, max); ui.run(&r, x, y + (DISPLAY.size - d.size) * 0.8, c, 1.0); }
 
 pub fn begin(ui: &mut Ui, st: &State, r: Rect, content: f32) -> f32 {
     page_clip(ui, st, r);
@@ -100,15 +100,21 @@ pub fn library(ui: &mut Ui, st: &mut State, r: Rect, dy: f32, cmd: &mut Vec<WinC
     let artists: Vec<usize> = if st.tab == 2 { (0..lib.artists.len()).filter(|i| find.is_empty() || lib.artists[*i].name.to_lowercase().contains(&find)).collect() } else { vec![] };
     let groups: Vec<&ao_library::Group> = match st.tab { 3 => lib.genres.iter(), 4 => lib.years.iter(), 5 => lib.folders.iter(), _ => [].iter() }.filter(|g| find.is_empty() || g.name.to_lowercase().contains(&find)).collect();
     let cell = tw + 74.0;
-    let head = TOP + 186.0;
+    // The filter sits beside the tabs, or on a line of its own when they fill the page.
+    let tabs: f32 = TABS.iter().map(|l| ui.t.width(l, style(Face::Medium, 12.5)) + 28.0).sum::<f32>() + 6.0;
+    let below = r.w - tabs - 16.0 <= 130.0 && st.tab < 6;
+    let more = if below { if st.tab < 2 { 46.0 } else { 38.0 } } else { 0.0 };
+    let head = TOP + 186.0 + more;
     let body = match st.tab { 0 => albums.len().div_ceil(n) as f32 * cell, 1 => ids.len() as f32 * ROW, 2 => artists.len().div_ceil(n) as f32 * cell, 3..=5 => groups.len().div_ceil(n) as f32 * cell, 6 => (st.user.playlists.len() + 1) as f32 * 76.0, _ => 540.0 };
     let foot = ui.foot;
     let o = begin(ui, st, r, head + body + foot);
     let y = TOP + dy - o;
-    heading(ui, r.x - 3.0, y, r.w - 300.0, "Library");
     let s = ui.skin;
     let total: f64 = lib.tracks.iter().map(|t| t.secs).sum();
-    ui.text_r(r.r(), y + 66.0, &format!("{} tracks   {} albums   {} hours", lib.tracks.len(), lib.albums.len(), (total / 3600.0).round()), MONO, s.ink3);
+    let sum = format!("{} tracks   {} albums   {} hours", lib.tracks.len(), lib.albums.len(), (total / 3600.0).round());
+    let sw = ui.t.width(&sum, MONO);
+    heading(ui, r.x - 3.0, y, r.w - sw - 24.0, "Library");
+    ui.text_r(r.r(), y + 66.0, &sum, MONO, s.ink3);
     if let Some(p) = &st.scanning { ui.moving = true; let t = format!("Reading {}/{}", p.done.load(std::sync::atomic::Ordering::Relaxed), p.total.load(std::sync::atomic::Ordering::Relaxed)); ui.text_r(r.r() - 40.0, y + 33.0, &t, MONO, s.accent); }
     else if let Some(j) = &st.more.covers { ui.moving = true; let t = format!("Finding artwork {}/{}", j.done.load(std::sync::atomic::Ordering::Relaxed), j.total.load(std::sync::atomic::Ordering::Relaxed)); ui.text_r(r.r() - 40.0, y + 33.0, &t, MONO, s.accent); }
     if ui.icon_button(id("lib-ref", 0), Icon::Refresh, r.r() - 14.0, y + 41.0, 17.0, st.scanning.is_some()) { st.scan(); if let Some(v) = st.more.servers.first().cloned() { st.server_sync(v); } }
@@ -117,7 +123,7 @@ pub fn library(ui: &mut Ui, st: &mut State, r: Rect, dy: f32, cmd: &mut Vec<WinC
     if st.tab < 7 {
         // Find within what is on screen.
         let fw = (r.w - w - 16.0).min(230.0);
-        let (fx, fy, fw) = if fw > 130.0 { (r.r() - fw, y + 102.0, fw) } else { (r.r() - 190.0, y + 144.0, 190.0) };
+        let (fx, fy, fw) = if below { (r.x, y + if st.tab < 2 { 188.0 } else { 146.0 }, r.w) } else { (r.r() - fw, y + 102.0, fw) };
         let mut q = st.more.find.clone();
         if st.tab != 6 && ui.field(id("lib-find", 0), rect(fx, fy, fw, 34.0), &mut q, "Filter", Some(Icon::Search)) { st.more.find = q; }
     }
@@ -132,7 +138,7 @@ pub fn library(ui: &mut Ui, st: &mut State, r: Rect, dy: f32, cmd: &mut Vec<WinC
         x += w + 7.0;
         if ids.len() > 1 && x < r.r() - 90.0 { if ui.chip(id("lib-shuf", 0), x, y + 147.0, "Shuffle these", false).0 { let v: Vec<TrackId> = if which == 1 { ids.to_vec() } else { albums.iter().flat_map(|i| lib.albums[*i].tracks.clone()).collect() }; st.shuffle_all(&v); } }
     }
-    let y = y + if matches!(st.tab, 0 | 1) { 196.0 } else { 160.0 };
+    let y = y + if matches!(st.tab, 0 | 1) { 196.0 } else { 160.0 } + more;
     let vis = ui.clip();
     let first = |h: f32| (((vis.y - y) / h).floor().max(0.0) as usize, ((vis.b() - y) / h).ceil().max(0.0) as usize);
     let none = match st.tab { 0 => albums.is_empty(), 1 => ids.is_empty(), 2 => artists.is_empty(), 3..=5 => groups.is_empty(), _ => false };
@@ -214,15 +220,17 @@ fn masthead(ui: &mut Ui, st: &mut State, r: Rect, y: f32, art: u64, kind: &str, 
     section(ui, x, c.y + 4.0, kind);
     let up = title.to_uppercase();
     let mut size = 60.0;
-    let run = loop { let z = ui.t.shape(&up, style(Face::Expanded, size).lead(1.02), Some(w)); let long = up.split_whitespace().map(|v| ui.t.width(v, style(Face::Expanded, size))).fold(0.0, f32::max); if (z.lines <= 2 && z.h < d - 100.0 && long <= w) || size <= 20.0 { break z; } size -= 4.0; };
+    let run = loop { let z = ui.t.shape(&up, style(Face::Expanded, size).lead(1.02), Some(w)); let long = up.split_whitespace().map(|v| ui.t.width(v, style(Face::Expanded, size))).fold(0.0, f32::max); if (z.lines <= 2 && z.h <= d - 128.0 && long <= w) || size <= 28.0 { break z; } size -= 4.0; };
     ui.run(&run, x, c.y + 26.0, s.ink, 1.0);
     let my = c.y + 26.0 + run.h + 10.0;
     ui.text_in(x, my, w, sub, style(Face::Medium, 16.0), s.ink2);
     ui.text_in(x, my + 27.0, w, meta, MONO, s.ink3);
-    let (hit, bw) = ui.pill(id("m-play", 0), x, c.b() - 38.0, Some(Icon::Play), "Play", true);
+    // Beside the cover's foot, unless a long title has pushed everything further down.
+    let by = (c.b() - 38.0).max(my + 56.0);
+    let (hit, bw) = ui.pill(id("m-play", 0), x, by, Some(Icon::Play), "Play", true);
     if hit { st.queue.shuffle = false; st.play(ids, 0); }
-    if ids.len() > 1 && ui.pill(id("m-shuf", 0), x + bw + 10.0, c.b() - 38.0, Some(Icon::Shuffle), "Shuffle", false).0 { st.shuffle_all(ids); }
-    d + 44.0
+    if ids.len() > 1 && ui.pill(id("m-shuf", 0), x + bw + 10.0, by, Some(Icon::Shuffle), "Shuffle", false).0 { st.shuffle_all(ids); }
+    (by + 38.0 - y - 14.0).max(d) + 44.0
 }
 fn meta(lib: &Library, ids: &[TrackId], year: u32) -> String {
     let secs: f64 = ids.iter().filter_map(|i| lib.get(*i)).map(|t| t.secs).sum();

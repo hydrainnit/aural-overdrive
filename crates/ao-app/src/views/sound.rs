@@ -29,9 +29,7 @@ pub fn page(ui: &mut Ui, st: &mut State, r: Rect, dy: f32, cmd: &mut Vec<WinCmd>
 fn output(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     let s = ui.skin;
     let devs = st.status.devices.clone();
-    let half = (r.w - 20.0) / 2.0;
-    let lh = (110.0 + devs.len() as f32 * 46.0).max(396.0);
-    let c = rect(r.x, y0, half, lh);
+    let (c, c2, used) = pair(r, y0, 118.0 + devs.len() as f32 * 46.0, 380.0);
     panel(ui, c);
     ui.text(c.x + 22.0, c.y + 18.0, "Output device", TITLE, s.ink);
     let all = std::iter::once((None, "System default".to_string(), devs.iter().find(|d| d.is_default).map(|d| d.name.clone()).unwrap_or_default())).chain(devs.iter().map(|d| (Some(d.id.clone()), d.name.clone(), [d.kind.clone(), if d.channels > 2 { format!("{} channels", d.channels) } else { String::new() }, d.rates.iter().max().map(|m| format!("up to {}", khz(*m))).unwrap_or_default()].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", "))));
@@ -46,7 +44,7 @@ fn output(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
         if on { ui.icon(Icon::Check, b.r() - 20.0, b.cy(), 17.0, s.accent); }
         if q.clicked && !on { st.set.device = did; st.output_changed(); let l = st.lag(); st.engine.set_lag(l); }
     }
-    let c = rect(r.x + half + 20.0, y0, half, lh);
+    let c = c2;
     panel(ui, c);
     let (x, w) = (c.x + 22.0, c.w - 44.0);
     ui.text(x, c.y + 18.0, "Delivery", TITLE, s.ink);
@@ -63,7 +61,7 @@ fn output(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     } else { ui.text_in(x, c.y + 226.0, w, "Every track plays at the level it was mastered at", BODY, s.ink3); }
     if let Some(v) = dial(ui, "xf", rect(x, c.y + 286.0, w, 40.0), "Headphone crossfeed", &if st.set.crossfeed <= 0.0 { "Off".into() } else { format!("{:.0} %", st.set.crossfeed * 100.0) }, st.set.crossfeed) { st.set.crossfeed = if v < 0.02 { 0.0 } else { v }; st.dsp_changed(); }
     ui.text_in(x, c.y + 334.0, w, "Lets each ear hear a little of the other side, as speakers do", BODY, s.ink3);
-    let y = y0 + lh + 20.0;
+    let y = y0 + used;
     let c = rect(r.x, y, r.w, 90.0);
     panel(ui, c);
     if switch(ui, "dop", rect(c.x + 22.0, c.y + 18.0, c.w - 44.0, 50.0), "Send DSD untouched (DoP)", "For DACs that decode DSD, in Exclusive mode. Any other device plays it as noise, so leave this off unless yours supports it.", st.set.dop).0 { st.set.dop = !st.set.dop; st.output_changed(); }
@@ -74,9 +72,7 @@ const LAYOUTS: [(u8, &str); 9] = [(0, "As recorded"), (2, "Stereo"), (4, "Quad")
 
 fn room(ui: &mut Ui, st: &mut State, r: Rect, y0: f32, cmd: &mut Vec<WinCmd>) -> f32 {
     let s = ui.skin;
-    let half = (r.w - 20.0) / 2.0;
-    let h = 574.0;
-    let c = rect(r.x, y0, half, h);
+    let (c, c2, used) = pair(r, y0, 574.0, if st.set.headphones { 592.0 } else { 420.0 });
     panel(ui, c);
     ui.text(c.x + 22.0, c.y + 18.0, "The room", TITLE, s.ink);
     ui.text_in(c.x + 22.0, c.y + 50.0, c.w - 44.0, "Click a speaker to hear where it stands", BODY, s.ink3);
@@ -119,7 +115,7 @@ fn room(ui: &mut Ui, st: &mut State, r: Rect, y0: f32, cmd: &mut Vec<WinCmd>) ->
     if st.more.round && testing >= 0 && st.engine.now().secs > 1.1 { let i = testing as usize + 1; if i < count { st.probe(&format!("ao:speaker/{i}/{n}"), i as i32); } else { st.more.round = false; st.probe_end(false); } }
     if testing >= 0 { ui.moving = true; }
 
-    let c = rect(r.x + half + 20.0, y0, half, h);
+    let c = c2;
     panel(ui, c);
     let (x, w) = (c.x + 22.0, c.w - 44.0);
     let inner = |y: f32| rect(x, c.y + y, w, 40.0);
@@ -169,13 +165,12 @@ fn room(ui: &mut Ui, st: &mut State, r: Rect, y0: f32, cmd: &mut Vec<WinCmd>) ->
         }
     } 
     if changed { st.output_changed(); }
-    y0 + h + 20.0 - y0
+    used
 }
 
 fn timing(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     let s = ui.skin;
-    let half = (r.w - 20.0) / 2.0;
-    let c = rect(r.x, y0, half, 330.0);
+    let (c, c2, used) = pair(r, y0, 330.0, 330.0);
     panel(ui, c);
     let (x, w) = (c.x + 22.0, c.w - 44.0);
     ui.text(x, c.y + 18.0, "Picture and sound", TITLE, s.ink);
@@ -183,7 +178,7 @@ fn timing(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     if switch(ui, "lagauto", rect(x, c.y + 116.0, w, 40.0), "Estimate from the device", &format!("Now holding back {} ms", st.lag()), st.set.lag_auto).0 { st.set.lag_auto = !st.set.lag_auto; let l = st.lag(); st.engine.set_lag(l); st.save_soon(); }
     if let Some(v) = dial(ui, "lag", rect(x, c.y + 184.0, w, 40.0), if st.set.lag_auto { "Fine adjustment" } else { "Delay" }, &if st.set.lag == 0 { "0 ms".into() } else { format!("{:+} ms", st.set.lag) }, (st.set.lag + 300) as f32 / 900.0) { let v = ((v * 900.0 - 300.0) / 5.0).round() as i32 * 5; if v != st.set.lag { st.set.lag = v; let l = st.lag(); st.engine.set_lag(l); st.save_soon(); } }
     if let Some(v) = dial(ui, "fade", rect(x, c.y + 246.0, w, 40.0), "Fade when pausing and resuming", &if st.set.fade_ms == 0 { "Off".into() } else { format!("{} ms", st.set.fade_ms) }, st.set.fade_ms as f32 / 1000.0) { let v = (v * 50.0).round() as u32 * 20; if v != st.set.fade_ms { st.set.fade_ms = v; st.output_changed(); } }
-    let c = rect(r.x + half + 20.0, y0, half, 330.0);
+    let c = c2;
     panel(ui, c);
     let x = c.x + 22.0;
     ui.text(x, c.y + 18.0, "Measure it by ear", TITLE, s.ink);
@@ -220,7 +215,7 @@ fn timing(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     ui.text_c(cx, cy - 10.0, if on { "Tap" } else { "Start" }, style(Face::Title, 18.0), if on { s.on_accent } else { s.ink });
     if q.clicked && !on { st.more.taps.clear(); st.probe("ao:tick", -2); }
     if on { if ui.pill(id("tap-x", 0), x, c.b() - 54.0, None, "Stop", false).0 { st.more.taps.clear(); st.probe_end(false); } }
-    350.0
+    used
 }
 
 /// Source, processing, output: what happens to the samples, in order.
@@ -295,7 +290,7 @@ fn equalizer(ui: &mut Ui, st: &mut State, r: Rect, y: f32, cmd: &mut Vec<WinCmd>
     if q.held && ui.inp.down { let v = (((g.cy() - ui.inp.mouse.1) / (g.h * 0.5) * span).clamp(-span, span) * 5.0).round() / 5.0; let v = if v.abs() < 0.35 { 0.0 } else { v as f64 }; if v != st.set.preamp { st.set.preamp = v; changed = true; } }
     if q.double { st.set.preamp = 0.0; changed = true; }
     ui.text_c(px, g.b() + 7.0, "Preamp", style(Face::Medium, 11.0), s.ink3);
-    if let Some(v) = ui.num(id("eq-pren", 0), rect(c.x + 10.0, g.y - 32.0, 60.0, 26.0), st.set.preamp, &if st.set.preamp == 0.0 { "0.0".into() } else { format!("{:+.1}", st.set.preamp) }, 0.1, false) { st.set.preamp = (v.clamp(-20.0, 12.0) * 10.0).round() / 10.0; changed = true; }
+    if let Some(v) = ui.num(id("eq-pren", 0), rect(c.x + 16.0, g.y - 32.0, 60.0, 26.0), st.set.preamp, &if st.set.preamp == 0.0 { "0.0".into() } else { format!("{:+.1}", st.set.preamp) }, 0.1, false) { st.set.preamp = (v.clamp(-20.0, 12.0) * 10.0).round() / 10.0; changed = true; }
     for d in [-12.0, -6.0, 0.0, 6.0, 12.0f32] { let k = if d == 0.0 { 0.18 } else { 0.06 }; ui.fill(rect(g.x, gy(d), g.w, 1.0), 0.0, a(s.ink, k)); ui.text_r(g.x - 10.0, gy(d) - 7.6, &if d == 0.0 { "0".into() } else { format!("{d:+.0}") }, MONO, s.ink3); }
     for (f, l) in [(30.0, "30"), (60.0, "60"), (125.0, "125"), (250.0, "250"), (500.0, "500"), (1000.0, "1k"), (2000.0, "2k"), (4000.0, "4k"), (8000.0, "8k"), (16000.0, "16k")] { let x = fx(f); ui.fill(rect(x, g.y, 1.0, g.h), 0.0, a(s.ink, 0.05)); ui.text_c(x, g.b() + 7.0, l, MONO, s.ink3); }
     // Live spectrum behind the curve.

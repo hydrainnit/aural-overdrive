@@ -27,7 +27,7 @@ struct Live {
     said: (Option<u64>, bool, i64), devices_at: Instant, over: bool, mini: Option<Mini>, inst: wgpu::Instance, ask_mini: Option<bool>, /** open it once the main window has settled */ mini_soon: Option<Instant>,
 }
 /// The floating capsule. It shares the renderer, the text cache and the player with the main window.
-struct Mini { surface: wgpu::Surface<'static>, conf: wgpu::SurfaceConfiguration, win: Arc<Window>, ctx: ui::Ctx, last: Instant, notch: views::mini::Notch, clear: bool, open: bool, size: (f32, f32), at: (f64, f64), moved: Instant, click: (Instant, (f32, f32)), shown: bool }
+struct Mini { surface: wgpu::Surface<'static>, conf: wgpu::SurfaceConfiguration, win: Arc<Window>, ctx: ui::Ctx, last: Instant, notch: views::mini::Notch, clear: bool, open: bool, anchor: views::mini::Anchor, /** top left of the open card */ to: (f64, f64), size: (f32, f32), at: (f64, f64), moved: Instant, click: (Instant, (f32, f32)), shown: bool }
 struct App { proxy: EventLoopProxy<Msg>, live: Option<Live> }
 
 fn main() {
@@ -138,7 +138,7 @@ impl Live {
     fn mini_open(&mut self, el: &ActiveEventLoop) {
         let k = self.scale();
         let notch = if cfg!(target_os = "macos") && self.st.set.notch { notch_of(&self.win, k) } else { Default::default() };
-        let clear = cfg!(target_os = "macos");
+        let clear = cfg!(target_os = "macos") && std::env::var_os("AO_SOLID_MINI").is_none();
         let size = mini_size(notch, clear, false);
         let mon = self.win.current_monitor().or_else(|| el.primary_monitor());
         let (mp, ms) = mon.map(|m| (m.position(), m.size())).unwrap_or((PhysicalPosition::new(0, 0), winit::dpi::PhysicalSize::new(1440, 900)));
@@ -159,7 +159,7 @@ impl Live {
         let conf = wgpu::SurfaceConfiguration { width: s.width.max(1), height: s.height.max(1), alpha_mode: if clear { wgpu::CompositeAlphaMode::PostMultiplied } else { wgpu::CompositeAlphaMode::Auto }, ..caps.clone() };
         surface.configure(&self.ui.g.device, &conf);
         if notch.on { pin(&win); }
-        self.mini = Some(Mini { surface, conf, win, ctx: { let mut c = ui::Ctx::default(); c.inp.mouse = (-100.0, -100.0); c }, last: Instant::now(), notch, clear, open: false, size, at, moved: Instant::now(), click: (Instant::now() - Duration::from_secs(9), (0.0, 0.0)), shown: false });
+        self.mini = Some(Mini { surface, conf, win, ctx: { let mut c = ui::Ctx::default(); c.inp.mouse = (-100.0, -100.0); c }, last: Instant::now(), notch, clear, open: false, anchor: Default::default(), to: at, size, at, moved: Instant::now(), click: (Instant::now() - Duration::from_secs(9), (0.0, 0.0)), shown: false });
         self.st.more.mini = true;
         // The capsule stands in for the window, except in the notch, where both have their place.
         if let Some(m) = &self.mini { m.win.request_redraw(); }
@@ -179,7 +179,14 @@ impl Live {
             WindowEvent::RedrawRequested => { self.mini_frame(); return; }
             WindowEvent::CloseRequested => { self.mini_close(); return; }
             WindowEvent::Resized(s) if s.width > 0 && s.height > 0 => { (m.conf.width, m.conf.height) = (s.width, s.height); m.surface.configure(&self.ui.g.device, &m.conf); }
-            WindowEvent::Moved(p) => if !m.notch.on && m.shown && m.moved.elapsed().as_millis() > 500 { let grown = if m.open { let c = mini_size(m.notch, m.clear, false); ((m.size.0 - c.0) * k / 2.0) as f64 } else { 0.0 }; let p = PhysicalPosition::new(p.x + grown as i32, p.y); m.at = (p.x as f64, p.y as f64); self.st.set.mini_at = Some(m.at); self.st.save_soon(); },
+            WindowEvent::Moved(p) => if !m.notch.on && m.shown && m.moved.elapsed().as_millis() > 500 {
+                // Remember where the closed capsule belongs, even when the open card is what was dragged.
+                let c = mini_size(m.notch, m.clear, false);
+                let (dx, dy) = if m.open { (((m.size.0 - c.0) / 2.0 + m.anchor.dx) * k, if m.anchor.up { (m.size.1 - c.1) * k } else { 0.0 }) } else { (0.0, 0.0) };
+                if m.open { m.to = (p.x as f64, p.y as f64); }
+                m.at = (p.x as f64 + dx as f64, p.y as f64 + dy as f64);
+                self.st.set.mini_at = Some(m.at); self.st.save_soon();
+            },
             WindowEvent::CursorMoved { position, .. } => i.mouse = (position.x as f32 / k, position.y as f32 / k),
             WindowEvent::CursorLeft { .. } => if !i.down { i.mouse = (-100.0, -100.0); },
             WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => if state == ElementState::Pressed {
@@ -193,6 +200,8 @@ impl Live {
     }
     fn mini_frame(&mut self) {
         let k = self.scale();
+        let mut again = false;
+        let mut resize: Option<((f64, f64), (f64, f64), (f32, f32))> = None;
         // When the main window is not drawing, listening falls to the capsule.
         let alone = self.hidden;
         if alone { self.st.pump(&mut self.ui.g); }
@@ -200,29 +209,61 @@ impl Live {
         let dt = m.last.elapsed().as_secs_f32();
         m.last = Instant::now();
         if alone { self.st.now_pal(); let g = &self.ui.g; self.st.listen.update(&self.st.engine, g, dt); }
+        // For testing without a hand on the mouse: the pointer comes and goes by itself.
+        if std::env::var_os("AO_MINI_DEMO").is_some() { let c = mini_size(m.notch, m.clear, false); m.ctx.inp.mouse = if m.ctx.at() % 2.0 < 1.0 { (m.conf.width as f32 / k / 2.0 + m.anchor.dx, if m.anchor.up { m.conf.height as f32 / k - c.1 / 2.0 } else { c.1 / 2.0 }) } else { (-100.0, -100.0) }; }
         self.ui.swap(&mut m.ctx);
         self.ui.begin(m.conf.width as f32 / k, m.conf.height as f32 / k, k, dt);
-        let (f, cmds, open) = views::mini::draw(&mut self.ui, &mut self.st, m.notch, m.clear);
+        let (f, cmds, open) = views::mini::draw(&mut self.ui, &mut self.st, m.notch, m.clear, m.anchor);
+        let grow = self.ui.anim_now(ui::id("mini-open", 0)).clamp(0.0, 1.0);
         self.ui.end();
         let want = std::mem::take(&mut self.ui.wants);
         self.st.want_art(want);
         if let Ok(t) = m.surface.get_current_texture() { let v = t.texture.create_view(&Default::default()); self.ui.g.render_bare(&v, &f, &self.ui.dl); m.win.pre_present_notify(); t.present(); } else { m.surface.configure(&self.ui.g.device, &m.conf); }
         self.ui.swap(&mut m.ctx);
+        if std::env::var_os("AO_MINI_DEMO").is_some() {
+            // Where the capsule's near edge really is on the screen; it must hold still to the pixel.
+            let p = m.win.outer_position().unwrap_or_default();
+            let b = self.st.more.mini_at;
+            println!("MINI {grow:.3} win {}x{} edge {:.1} mid {:.1}", m.conf.width, m.conf.height, p.y as f32 + if m.anchor.up { b.y + b.h } else { b.y } * k, p.x as f32 + b.cx() * k);
+        }
         if !m.shown { m.shown = true; m.win.set_visible(true); if m.notch.on { pin(&m.win); } else { if self.win.fullscreen().is_some() { self.win.set_fullscreen(None); } self.win.set_visible(false); self.hidden = true; } }
         if open != m.open {
             m.open = open;
             let s = mini_size(m.notch, m.clear, open);
-            let old = m.size; m.size = s;
+            let old = std::mem::replace(&mut m.size, s);
             let p = m.win.outer_position().map(|p| (p.x as f64, p.y as f64)).unwrap_or(m.at);
-            // Grow about the middle, and upwards when there is no room below.
             let (dw, dh) = (((s.0 - old.0) * k) as f64, ((s.1 - old.1) * k) as f64);
-            let mut to = (p.0 - dw / 2.0, p.1);
-            if !open && !m.notch.on { to = m.at; }
-            else if let (Some(mon), false) = (m.win.current_monitor(), m.notch.on) { let (o, z) = (mon.position(), mon.size()); to.0 = to.0.clamp(o.x as f64, (o.x as f64 + z.width as f64 - (s.0 * k) as f64).max(o.x as f64)); if p.1 + (s.1 * k) as f64 > o.y as f64 + z.height as f64 - 8.0 { to.1 = p.1 - dh; } }
+            let to = if m.notch.on { (p.0 - dw / 2.0, p.1) } else if !open { m.anchor = Default::default(); m.at } else {
+                // Grow about the middle, kept on the screen, and upwards when there is no room below.
+                m.at = p;
+                let mut to = (p.0 - dw / 2.0, p.1);
+                if let Some(mon) = m.win.current_monitor() {
+                    let (o, z) = (mon.position(), mon.size());
+                    to.0 = to.0.clamp(o.x as f64, (o.x as f64 + z.width as f64 - (s.0 * k) as f64).max(o.x as f64));
+                    m.anchor.up = p.1 + (s.1 * k) as f64 > o.y as f64 + z.height as f64 - 8.0;
+                    if m.anchor.up { to.1 = p.1 - dh; }
+                }
+                m.anchor.dx = ((p.0 - dw / 2.0 - to.0) / k as f64) as f32;
+                to
+            };
             m.ctx.inp.mouse.0 += (p.0 - to.0) as f32 / k; m.ctx.inp.mouse.1 += (p.1 - to.1) as f32 / k;
-            let _ = m.win.request_inner_size(winit::dpi::PhysicalSize::new((s.0 * k) as u32, (s.1 * k) as u32));
+            if open { m.to = to; }
+            if m.clear { resize = Some((p, to, s)); }
+        }
+        // Where the window cannot be clear it is the capsule, so its edges follow the motion frame by frame.
+        if !m.clear {
+            let (a, b) = views::mini::sizes(m.notch);
+            let s = (a.0 + (b.0 - a.0) * grow, a.1 + (b.1 - a.1) * grow);
+            let g = grow as f64;
+            if (s.0 - m.conf.width as f32 / k).abs() * k >= 1.0 || (s.1 - m.conf.height as f32 / k).abs() * k >= 1.0 { let p = m.win.outer_position().map(|p| (p.x as f64, p.y as f64)).unwrap_or(m.at); resize = Some((p, (m.at.0 + (m.to.0 - m.at.0) * g, m.at.1 + (m.to.1 - m.at.1) * g), s)); }
+        }
+        if let Some((p, to, s)) = resize {
             m.moved = Instant::now();
-            m.win.set_outer_position(PhysicalPosition::new(to.0, to.1));
+            place_mini(&m.win, p, to, (s.0 * k, s.1 * k), m.anchor);
+            // Draw the new size at once: until then the window would show the old picture.
+            let z = m.win.inner_size();
+            if z.width > 0 && z.height > 0 { (m.conf.width, m.conf.height) = (z.width, z.height); m.surface.configure(&self.ui.g.device, &m.conf); }
+            again = m.clear;
         }
         for c in cmds { match c {
             views::mini::MiniCmd::Drag => if let Some(m) = &mut self.mini { m.ctx.inp.down = false; let _ = m.win.drag_window(); },
@@ -230,6 +271,7 @@ impl Live {
             views::mini::MiniCmd::Close => { if self.mini.as_ref().is_some_and(|m| m.notch.on) { self.st.set.notch = false; self.st.save_soon(); } self.ask_mini = Some(false); }
         } }
         if alone { self.tell(); }
+        if again { self.mini_frame(); }
     }
 
     fn media(&mut self, e: Mc) {
@@ -452,6 +494,44 @@ fn ns_window(w: &Window) -> Option<objc2::rc::Retained<objc2_app_kit::NSWindow>>
     // The view belongs to a live winit window and this runs on the main thread.
     let v: &objc2_app_kit::NSView = unsafe { h.ns_view.cast().as_ref() };
     v.window()
+}
+/// Move and resize the capsule's window in one step, so no frame shows it half done. The picture already on screen
+/// stays where it is instead of being stretched to the new size.
+#[cfg(target_os = "macos")]
+fn place_mini(w: &Window, from: (f64, f64), to: (f64, f64), size: (f32, f32), an: views::mini::Anchor) {
+    use objc2::{msg_send, runtime::AnyObject};
+    let sf = w.scale_factor();
+    let Some(n) = ns_window(w) else { return };
+    unsafe {
+        if let Some(v) = n.contentView() {
+            let g = objc2_foundation::NSString::from_str(if an.up { "bottom" } else { "top" });
+            let l: *mut AnyObject = msg_send![&*v, layer];
+            if !l.is_null() {
+                let _: () = msg_send![l, setContentsGravity: &*g];
+                let subs: *mut AnyObject = msg_send![l, sublayers];
+                if !subs.is_null() { let c: usize = msg_send![subs, count]; for i in 0..c { let s: *mut AnyObject = msg_send![subs, objectAtIndex: i]; let _: () = msg_send![s, setContentsGravity: &*g]; } }
+            }
+        }
+        let mut f = n.frame();
+        let h = size.1 as f64 / sf;
+        // This system counts upwards from the bottom of the screen.
+        f.origin.x += (to.0 - from.0) / sf;
+        f.origin.y += f.size.height - h - (to.1 - from.1) / sf;
+        f.size.width = size.0 as f64 / sf; f.size.height = h;
+        n.setFrame_display(f, false);
+    }
+}
+#[cfg(not(target_os = "macos"))]
+fn place_mini(w: &Window, _: (f64, f64), to: (f64, f64), size: (f32, f32), _: views::mini::Anchor) {
+    #[cfg(windows)]
+    {
+        use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        use windows::Win32::{Foundation::HWND, UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER}};
+        // The window has no frame, so its outside and inside are the same size.
+        if let Ok(RawWindowHandle::Win32(h)) = w.window_handle().map(|h| h.as_raw()) { unsafe { let _ = SetWindowPos(HWND(h.hwnd.get() as *mut _), None, to.0.round() as i32, to.1.round() as i32, size.0.round() as i32, size.1.round() as i32, SWP_NOACTIVATE | SWP_NOZORDER); } }
+    }
+    #[cfg(not(windows))]
+    { w.set_outer_position(PhysicalPosition::new(to.0, to.1)); let _ = w.request_inner_size(winit::dpi::PhysicalSize::new(size.0 as u32, size.1 as u32)); }
 }
 /// The camera housing at the top of the screen, if this one has it.
 #[cfg(target_os = "macos")]

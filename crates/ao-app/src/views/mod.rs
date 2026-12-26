@@ -32,9 +32,41 @@ pub fn span(s: f64) -> String { let m = (s / 60.0).round() as u64; if m >= 60 { 
 pub fn pal(st: &State, i: usize) -> [f32; 4] { let c = st.pal.c[i % 4]; let m = c[0].max(c[1]).max(c[2]).max(0.3); [c[0] / m * 0.95, c[1] / m * 0.95, c[2] / m * 0.95, 1.0] }
 
 /// Page content stops behind the player, so nothing trails out underneath it.
-pub fn page_clip(ui: &mut Ui, st: &State, r: Rect) { let top = if cfg!(windows) { 36.0 } else { 0.0 }; let foot = if st.now.is_some() || st.set.layout > 1 { (ui.foot - 74.0).max(0.0) } else { 0.0 }; ui.push_clip(rect(r.x - 14.0, top, r.w + 28.0, ui.h - top - foot), 0.0); }
+pub fn page_clip(ui: &mut Ui, st: &State, r: Rect) { let top = if cfg!(windows) { 36.0 } else { 0.0 }; let foot = if st.set.layout == 4 { 0.0 } else if st.now.is_some() || st.set.layout > 1 { (ui.foot - 74.0).max(0.0) } else { 0.0 }; ui.push_clip(rect(r.x - 14.0, top, r.w + 28.0, ui.h - top - foot), 0.0); }
+
+/// Two cards beside each other, or one above the other when there is no room. Returns both and the height used.
+pub fn pair(r: Rect, y: f32, ha: f32, hb: f32) -> (Rect, Rect, f32) {
+    if r.w < 700.0 { return (rect(r.x, y, r.w, ha), rect(r.x, y + ha + 20.0, r.w, hb), ha + hb + 40.0); }
+    let (w, h) = ((r.w - 20.0) / 2.0, ha.max(hb));
+    (rect(r.x, y, w, h), rect(r.x + w + 20.0, y, w, h), h + 20.0)
+}
 
 pub fn section(ui: &mut Ui, x: f32, y: f32, label: &str) { let c = ui.skin.ink3; ui.text(x, y, &label.to_uppercase(), CAP, c); }
+
+/// A row of choices, centred while it fits. When it does not, it scrolls and keeps the chosen one in the middle.
+pub fn ribbon(ui: &mut Ui, k: &str, r: Rect, names: &[&str], sel: usize) -> Option<usize> {
+    let ws: Vec<f32> = names.iter().map(|n| ui.t.width(n, style(Face::Medium, 12.0)) + 24.0).collect();
+    let total = ws.iter().sum::<f32>() + (names.len() - 1) as f32 * 6.0;
+    let mut hit = None;
+    let mut x = if total <= r.w { r.cx() - total / 2.0 } else {
+        let mid = ws[..sel].iter().sum::<f32>() + sel as f32 * 6.0 + ws[sel] / 2.0;
+        let o = ui.anim(id(k, 999), (mid - r.w / 2.0).clamp(0.0, total - r.w), NAV);
+        ui.push_clip(rect(r.x, r.y - 2.0, r.w, r.h + 4.0), 0.0);
+        r.x - o
+    };
+    for (i, n) in names.iter().enumerate() {
+        if x < r.r() && x + ws[i] > r.x {
+            // Chips leaving the row fade instead of being cut.
+            let old = ui.fade;
+            if total > r.w { ui.fade *= (((x + ws[i] - r.x) / ws[i]).min((r.r() - x) / ws[i])).clamp(0.0, 1.0).powi(2); }
+            if ui.chip(id(k, i as u64), x, r.y, n, i == sel).0 { hit = Some(i); }
+            ui.fade = old;
+        }
+        x += ws[i] + 6.0;
+    }
+    if total > r.w { ui.pop_clip(); }
+    hit
+}
 
 /// Three bouncing bars that follow the music.
 pub fn bars(ui: &mut Ui, st: &State, cx: f32, cy: f32, h: f32) {

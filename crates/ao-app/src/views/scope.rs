@@ -12,16 +12,19 @@ pub fn page(ui: &mut Ui, st: &mut State, r: Rect) {
     if q.double { st.open = true; st.set.stage = 2; }
 }
 
-/// Two rows when one is not wide enough.
+/// As many rows as the width asks for, built upwards so the last one stays put.
 pub fn chips(ui: &mut Ui, st: &mut State, cx: f32, y: f32, max: f32) {
     let ws: Vec<f32> = MODES.iter().map(|m| ui.t.width(m, style(Face::Medium, 12.0)) + 24.0).collect();
-    let wide = |a: usize, b: usize| ws[a..b].iter().sum::<f32>() + (b - a - 1) as f32 * 6.0;
+    let wide = |a: usize, b: usize| ws[a..b].iter().sum::<f32>() + (b - a).saturating_sub(1) as f32 * 6.0;
     let n = MODES.len();
-    let half = if wide(0, n) <= max { n } else { n / 2 };
-    let mut x = cx - wide(0, half) / 2.0;
-    let mut y = if half < n { y - 17.0 } else { y };
+    let rows = (1..=n).find(|k| { let c = n.div_ceil(*k); (0..n).step_by(c).all(|i| wide(i, (i + c).min(n)) <= max) }).unwrap_or(n);
+    let per = n.div_ceil(rows);
     for (i, m) in MODES.iter().enumerate() {
-        if i == half { x = cx - wide(half, n) / 2.0; y += 34.0; } if ui.chip(id("mode", i as u64), x, y, m, st.set.vis == i).0 { st.set.vis = i; st.save_soon(); } x += ws[i] + 6.0; }
+        let (row, a) = (i / per, i / per * per);
+        let x = cx - wide(a, (a + per).min(n)) / 2.0 + wide(a, i) + if i > a { 6.0 } else { 0.0 };
+        let y = y + if rows == 1 { 0.0 } else { 17.0 } - (rows - 1 - row) as f32 * 34.0;
+        if ui.chip(id("mode", i as u64), x, y, m, st.set.vis == i).0 { st.set.vis = i; st.save_soon(); }
+    }
 }
 
 pub fn draw(ui: &mut Ui, st: &mut State, mode: usize, r: Rect, alpha: f32) {

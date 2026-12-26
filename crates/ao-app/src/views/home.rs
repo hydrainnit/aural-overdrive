@@ -333,9 +333,13 @@ pub fn you(ui: &mut Ui, st: &mut State, r: Rect, dy: f32, _cmd: &mut Vec<WinCmd>
         return;
     }
     // Headline numbers
-    let cells = [(span(w.secs), "listened"), (w.plays.to_string(), "plays"), (w.tracks.len().to_string(), "different tracks"), (w.first_heard.to_string(), "heard for the first time"), (w.streak.to_string(), "days in a row")];
-    let cw = r.w / cells.len() as f32;
-    for (i, (v, l)) in cells.iter().enumerate() { let mut z = if i == 0 { 34.0 } else { 34.0 }; while z > 18.0 && ui.t.width(v, style(Face::Expanded, z)) > cw - 14.0 { z -= 1.0; } ui.text(r.x + i as f32 * cw, y + 34.0 - z, v, style(Face::Expanded, z).lead(1.2), s.ink); ui.text_in(r.x + i as f32 * cw + 1.0, y + 46.0, cw - 14.0, l, BODY, s.ink2); }
+    let cells = [(span(w.secs), "listened"), (w.plays.to_string(), "plays"), (w.tracks.len().to_string(), "different tracks"), (w.first_heard.to_string(), "first listens"), (w.streak.to_string(), "days in a row")];
+    // The time is the longest, so it gets more room; every number is then set at one size.
+    let cw = r.w / (cells.len() as f32 + 0.7);
+    let at = |i: usize| if i == 0 { (r.x, cw * 1.7) } else { (r.x + cw * (i as f32 + 0.7), cw) };
+    let mut z = 34.0;
+    while z > 18.0 && cells.iter().enumerate().any(|(i, (v, _))| ui.t.width(v, style(Face::Expanded, z)) > at(i).1 - 18.0) { z -= 1.0; }
+    for (i, (v, l)) in cells.iter().enumerate() { let (x, w) = at(i); ui.text(x, y + 34.0 - z, v, style(Face::Expanded, z).lead(1.2), s.ink); ui.text_in(x + 1.0, y + 46.0, w - 14.0, l, BODY, s.ink2); }
     y += 96.0;
     let gap = 20.0;
     let clockw = (r.w * 0.32).clamp(250.0, 330.0);
@@ -347,22 +351,22 @@ pub fn you(ui: &mut Ui, st: &mut State, r: Rect, dy: f32, _cmd: &mut Vec<WinCmd>
     ui.card(c, 18.0, a(s.ink, 0.04), 0.0);
     ui.text(c.x + 22.0, c.y + 18.0, "Your hours", TITLE, s.ink);
     // A clock of the day: midnight at the top, each hour as long as it was listened to.
-    let (cx, cy, r0) = (c.cx(), c.y + 176.0, 38.0);
+    let (cx, cy, r0) = (c.cx(), c.y + 168.0, 32.0);
     let top = w.hours.iter().cloned().fold(1.0, f64::max);
     let mut tip = None;
     for i in 0..24 {
         let f = (w.hours[i] / top) as f32;
         let f = ui.anim_from(id("hour", i as u64), 0.0, f, SLOW);
         let an = i as f32 / 24.0 * std::f32::consts::TAU + std::f32::consts::TAU / 48.0;
-        let len = 5.0 + f * 52.0;
+        let len = 5.0 + f * 44.0;
         let (sn, cs) = (an.sin(), -an.cos());
         let (dx, dy2) = (ui.inp.mouse.0 - cx, ui.inp.mouse.1 - cy);
-        let hot = ui.hot(c) && dx.hypot(dy2) < 100.0 && (((dx.atan2(-dy2) / std::f32::consts::TAU + 1.0).fract() * 24.0) as usize) == i;
+        let hot = ui.hot(c) && dx.hypot(dy2) < 94.0 && (((dx.atan2(-dy2) / std::f32::consts::TAU + 1.0).fract() * 24.0) as usize) == i;
         let col = if hot { s.ink } else if w.hours[i] > 0.0 { a(s.accent, 0.45 + 0.55 * f) } else { a(s.ink, 0.12) };
         ui.line((cx + sn * r0, cy + cs * r0), (cx + sn * (r0 + len), cy + cs * (r0 + len)), 7.0, col, col, 0.0, 0.0);
         if hot { tip = Some(format!("{i:02}:00, {}", span(w.hours[i]))); }
     }
-    for (h, dx, dy2) in [("0", 0.0, -112.0), ("6", 112.0, 0.0), ("12", 0.0, 112.0), ("18", -112.0, 0.0)] { ui.text_c(cx + dx, cy + dy2 - 7.6, h, MONO, s.ink3); }
+    for (h, dx, dy2) in [("0", 0.0, -97.0), ("6", 97.0, 0.0), ("12", 0.0, 97.0), ("18", -97.0, 0.0)] { ui.text_c(cx + dx, cy + dy2 - 7.6, h, MONO, s.ink3); }
     if let Some(t) = tip { bubble(ui, ui.inp.mouse.0, ui.inp.mouse.1 - 40.0, &t); }
     y += 324.0;
     // Top lists

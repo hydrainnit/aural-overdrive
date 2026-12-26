@@ -89,7 +89,10 @@ dependencies = [
  "serde",
  "serde_json",
  "souvlaki",
+ "unicode-script",
+ "unicode-segmentation",
  "wgpu",
+ "windows 0.62.2",
  "winit",
  "winresource",
 ]

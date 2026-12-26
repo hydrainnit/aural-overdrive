@@ -151,7 +151,7 @@ pub fn face(ui: &mut Ui, p: &crate::more::Profile, c: Rect) {
     if p.kind == 2 && p.image != 0 { ui.art(p.image, c, r, 1.0); return; }
     if p.kind == 1 { ui.grad(c, r, hue(0.0, 0.40), hue(0.1, 0.20)); ui.icon([Icon::Disc, Icon::Listen, Icon::Scope, Icon::Moon, Icon::Star, Icon::Lyrics][p.style as usize % 6], c.cx(), c.cy(), (c.h * 0.56).round(), [1.0, 1.0, 1.0, 0.95]); return; }
     let l: String = p.name.trim().chars().next().map(|x| x.to_uppercase().collect()).unwrap_or("A".into());
-    let mut put = |ui: &mut Ui, f: Face, k: f32, col: [f32; 4], dx: f32| { let st = style(f, c.h * k).lead(1.0); let z = ui.t.shape(&l, st, None); ui.run(&z, c.cx() - z.w / 2.0 + dx, c.cy() - z.h * 0.53, col, 1.0); };
+    let put = |ui: &mut Ui, f: Face, k: f32, col: [f32; 4], dx: f32| { let st = style(f, c.h * k).lead(1.0); let z = ui.t.shape(&l, st, None); ui.run(&z, c.cx() - z.w / 2.0 + dx, c.cy() - z.h * 0.53, col, 1.0); };
     match p.style % 6 {
         0 => { ui.grad(c, r, hue(0.0, 0.58), hue(0.08, 0.36)); put(ui, Face::Expanded, 0.46, [1.0; 4], 0.0); }
         1 => { let i = ui.skin.ink; ui.outline(c, r, i, (c.h * 0.05).max(1.5)); put(ui, Face::Condensed, 0.66, i, 0.0); }
@@ -661,14 +661,16 @@ fn people(ui: &mut Ui, st: &mut State, cmd: &mut Vec<WinCmd>) {
 
 fn toasts(ui: &mut Ui, st: &State) {
     let s = ui.skin;
-    let top = if st.open { 60.0 } else { 26.0 };
+    // Just above the player, where the eye already is and no page title sits.
+    let (top, step) = if st.open { (60.0, 50.0) } else { (ui.h - ui.foot - 14.0, -50.0) };
+    let mid = ui.w / 2.0 + if st.open { 0.0 } else { match st.set.layout { 0 => 38.0, 3 => studio_w(ui.w) / 2.0, _ => 0.0 } };
     for (i, t) in st.toasts.iter().enumerate() {
         let k = id("toast", ao_library::hash(&t.text));
         let e = ui.anim_from(k, 0.0, (t.at.elapsed().as_secs_f32() < 4.1) as u8 as f32, NAV).clamp(0.0, 1.0);
-        let y = ui.anim(k ^ 1, top + i as f32 * 50.0, NAV);
+        let y = ui.anim(k ^ 1, top + i as f32 * step, NAV);
         let st2 = style(Face::Medium, 13.0);
         let w = ui.t.width(&t.text, st2).min(ui.w - 200.0) + 48.0;
-        let r = rect((ui.w - w) / 2.0, y - 16.0 * (1.0 - e), w, 42.0);
+        let r = rect(mid - w / 2.0, y - 16.0 * (1.0 - e) * step.signum(), w, 42.0);
         ui.fade = e;
         ui.glass(r, 21.0, 0.84, 0.0);
         ui.fill(rect(r.x + 17.0, r.cy() - 3.5, 7.0, 7.0), 3.5, if t.bad { s.warn } else { s.accent });
