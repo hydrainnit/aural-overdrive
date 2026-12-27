@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.1
+
+A small release to see AO update itself. Nothing else has changed since 1.0.0.
+
 ## 1.0.0
 
 The first release.

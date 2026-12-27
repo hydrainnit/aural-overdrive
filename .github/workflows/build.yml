@@ -27,6 +27,7 @@ jobs:
             ~/.cargo/registry
             target
           key: test-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: test-${{ matrix.os }}-
       - name: Compile
         run: cargo test --workspace --no-run
       - uses: actions/cache/save@v4
@@ -51,6 +52,7 @@ jobs:
             ~/.cargo/registry
             target
           key: windows-${{ hashFiles('Cargo.lock') }}
+          restore-keys: windows-
       - name: Inno Setup
         shell: pwsh
         run: |
@@ -89,6 +91,7 @@ jobs:
             ~/.cargo/registry
             target
           key: mac-${{ hashFiles('Cargo.lock') }}
+          restore-keys: mac-
       - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - name: Build the app and the disk image
         run: AO_UNIVERSAL=1 packaging/mac.sh && packaging/dmg.sh
