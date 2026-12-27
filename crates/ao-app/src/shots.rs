@@ -112,6 +112,30 @@ pub fn run(dir: &str, only: Option<&str>) {
     st.set.skin = "daylight".into(); st.go(View::Sound); go("13-daylight-sound", &mut st, 1.2, size, away);
     st.open = true; go("13-daylight-now", &mut st, 1.4, size, away); st.open = false;
     st.set.skin = "nightshift".into();
+    // A whole trip with a music server: connect, read, download, then play with the server gone.
+    if let Ok(url) = std::env::var("AO_SERVER") {
+        st.set.folders = std::env::var("AO_SERVER_FOLDER").into_iter().map(Into::into).collect();
+        st.go(View::Settings); st.more.set_tab = 3;
+        st.more.form.url = url; st.more.form.user = "me".into(); st.more.pass = "pw".into(); st.server_connect();
+        go("32-server-connect", &mut st, 3.0, (1320.0, 1500.0), away);
+        let ids: Vec<_> = st.lib.albums.iter().find(|a| a.tracks.iter().any(|t| st.lib.get(*t).is_some_and(|t| t.remote()))).map(|a| a.tracks.clone()).expect("server album");
+        let key = st.lib.albums[st.lib.album_of[&ids[0]]].key;
+        for (n, w) in [("wide", 1320.0), ("small", 960.0)] { st.go(View::Album(key)); go(&format!("32-server-album-{n}"), &mut st, 1.0, (w, 760.0), away); }
+        st.menu = Some(Menu::Track { id: ids[0], at: (700.0, 300.0), list: None }); go("32-server-menu", &mut st, 0.6, (1320.0, 760.0), away); st.menu = None;
+        st.download(&ids);
+        st.go(View::Settings); go("32-server-going", &mut st, 1.2, (1320.0, 1500.0), away);
+        go("32-server-going-small", &mut st, 0.4, (760.0, 1500.0), away);
+        go("32-server-ended", &mut st, 9.0, (1320.0, 1500.0), away);
+        println!("SERVER here {} of {}, still away {}", st.more.here.len(), ids.len(), st.dl_missing(&ids).len());
+        st.menu = Some(Menu::Track { id: *st.more.here.iter().next().expect("a copy"), at: (700.0, 300.0), list: None }); st.go(View::Album(key)); st.menu = Some(Menu::Track { id: *st.more.here.iter().next().unwrap(), at: (700.0, 300.0), list: None });
+        go("32-server-here", &mut st, 0.6, (1320.0, 760.0), away); st.menu = None;
+        let _ = std::fs::write(std::env::var("AO_SERVER_OFF").unwrap_or_default(), "off");
+        let t = *st.more.here.iter().next().unwrap(); st.play(&[t], 0);
+        go("32-server-offline", &mut st, 2.5, (1320.0, 760.0), away);
+        println!("SERVER offline {:?} {:?}", st.engine.now().state, st.engine.now().secs);
+        let n = st.lib.tracks.len(); st.server_drop(0); go("32-server-dropped", &mut st, 3.0, (1320.0, 760.0), away);
+        println!("SERVER tracks {n} -> {}, copies kept {}", st.lib.tracks.len(), st.lib.tracks.iter().filter(|t| t.path.starts_with(st.dl_dir())).count());
+    }
     size = (960.0, 620.0);
     st.go(View::Listen); go("14-small-listen", &mut st, 1.2, size, away);
     st.go(View::Library); go("14-small-library", &mut st, 1.2, size, away);

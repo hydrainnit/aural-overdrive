@@ -15,7 +15,7 @@ pub fn page(ui: &mut Ui, st: &mut State, r: Rect, dy: f32, cmd: &mut Vec<WinCmd>
     let (hit, _) = ui.segments(id("set-tab", 0), r.x, y + 106.0, &TABS, st.more.set_tab.min(6));
     if let Some(i) = hit { st.more.set_tab = i; st.more.catch_key = None; let k = id("page-scroll", st.view_n); ui.scroll_to(k, 0.0); }
     y += 166.0;
-    y += match st.more.set_tab { 0 => look(ui, st, r, y), 1 => react(ui, st, r, y), 2 => library(ui, st, r, y, cmd), 3 => connect(ui, st, r, y), 4 => keys(ui, st, r, y), 5 => backup(ui, r, y, cmd), _ => about(ui, st, r, y, cmd) };
+    y += match st.more.set_tab { 0 => look(ui, st, r, y), 1 => react(ui, st, r, y), 2 => library(ui, st, r, y, cmd), 3 => connect(ui, st, r, y, cmd), 4 => keys(ui, st, r, y), 5 => backup(ui, r, y, cmd), _ => about(ui, st, r, y, cmd) };
     ui.scroll(hk, rect(0.0, 0.0, 0.0, 0.0), y + o - dy + ui.foot);
     ui.pop_clip();
 }
@@ -230,7 +230,64 @@ fn entry(ui: &mut Ui, k: &str, r: Rect, label: &str, v: &mut String, hint: &str,
     ui.field(id(k, 0), rect(r.x, r.y + 18.0, r.w, 36.0), v, hint, None)
 }
 
-fn connect(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
+/// Copies of server music on this computer.
+fn downloads(ui: &mut Ui, st: &mut State, r: Rect, y: f32, cmd: &mut Vec<WinCmd>) -> f32 {
+    use ao_net::download::{bytes, State as Dl};
+    let s = ui.skin;
+    let items = st.more.down.items();
+    let count = |f: &dyn Fn(&Dl) -> bool| items.iter().filter(|i| f(&i.state())).count();
+    let (wait, good) = (count(&|x| *x == Dl::Waiting), count(&|x| *x == Dl::Done));
+    // What is moving first, then what went wrong.
+    let mut show: Vec<_> = items.iter().filter(|i| i.state() == Dl::Going).chain(items.iter().filter(|i| matches!(i.state(), Dl::Failed(_)))).cloned().collect();
+    show.truncate(5);
+    let limits: [(u32, &str); 5] = [(200, "200 MB"), (500, "500 MB"), (2000, "2 GB"), (4000, "4 GB"), (0, "Any size")];
+    let names: Vec<&str> = limits.iter().map(|x| x.1).collect();
+    let (x, w) = (r.x + 22.0, r.w - 44.0);
+    let ch = chips_h(ui, w, &names);
+    let c = rect(r.x, y, r.w, 176.0 + ch + if items.is_empty() { 0.0 } else { show.len() as f32 * 50.0 + 50.0 });
+    panel(ui, c);
+    ui.text(x, c.y + 18.0, "Downloads", TITLE, s.ink);
+    ui.text_in(x, c.y + 48.0, w, "Keep server music here as the original files, and play it with no connection", BODY, s.ink2);
+    let (hit, bw) = ui.chip(id("dl-dir", 0), x, c.y + 80.0, "Change folder", false);
+    if hit { cmd.push(WinCmd::DownloadsTo); }
+    ui.text_in(x + bw + 14.0, c.y + 87.0, w - bw - 14.0, &st.dl_dir().to_string_lossy(), style(Face::Mono, 11.0), s.ink3);
+    ui.text(x, c.y + 126.0, "Largest single file", HEAD, s.ink);
+    let sel = limits.iter().position(|l| l.0 == st.set.dl_max).unwrap_or(2);
+    if let (Some(i), _) = chips(ui, "dl-max", rect(x, c.y + 152.0, w, 0.0), &names, sel) { st.set.dl_max = limits[i].0; st.dl_rules(); st.save_soon(); }
+    if items.is_empty() { return c.h + 20.0; }
+    let mut ry = c.y + 160.0 + ch;
+    for i in &show {
+        let b = rect(c.x + 12.0, ry, c.w - 24.0, 44.0);
+        ui.fill(b, 12.0, a(s.ink, 0.04));
+        let tw = b.w - 160.0;
+        ui.text_in(b.x + 12.0, b.y + 5.0, b.w - 24.0 - if i.state() == Dl::Going { 136.0 } else { 0.0 }, &i.track.title, style(Face::Medium, 13.5), s.ink);
+        match i.state() {
+            Dl::Going => {
+                let p = ui.anim(id("dl-p", i.track.id), i.part(), NAV).clamp(0.0, 1.0);
+                ui.fill(rect(b.x + 12.0, b.y + 30.0, tw, 4.0), 2.0, a(s.ink, 0.1));
+                ui.fill(rect(b.x + 12.0, b.y + 30.0, (tw * p).max(4.0), 4.0), 2.0, s.accent);
+                let (g, t) = (i.meter.got.load(std::sync::atomic::Ordering::Relaxed), i.meter.total.load(std::sync::atomic::Ordering::Relaxed));
+                ui.text_r(b.r() - 12.0, b.y + 14.0, &if t > 0 { format!("{} of {}", bytes(g), bytes(t)) } else { bytes(g) }, style(Face::Mono, 10.5), s.ink3);
+            }
+            Dl::Failed(e) => { ui.text_in(b.x + 12.0, b.y + 24.0, b.w - 24.0, &e.to_string(), style(Face::Text, 11.5), s.ink3); }
+            _ => {}
+        }
+        ry += 50.0;
+    }
+    let live = items.iter().any(|i| matches!(i.state(), Dl::Waiting | Dl::Going));
+    let failed: Vec<u64> = items.iter().filter(|i| matches!(i.state(), Dl::Failed(_))).map(|i| i.track.id).collect();
+    let mut bx = x;
+    if live { let (hit, w) = ui.chip(id("dl-stop", 0), bx, ry + 6.0, "Stop", false); if hit { st.more.down.stop(); } bx += w + 7.0; }
+    else {
+        if !failed.is_empty() { let (hit, w) = ui.chip(id("dl-again", 0), bx, ry + 6.0, "Try again", false); if hit { st.download(&failed); } bx += w + 7.0; }
+        let (hit, w) = ui.chip(id("dl-clear", 0), bx, ry + 6.0, "Clear list", false); if hit { st.more.down.clear(); } bx += w + 7.0;
+    }
+    let words = [(good, "done"), (wait, "waiting"), (failed.len(), "not downloaded")].iter().filter(|x| x.0 > 0).map(|x| format!("{} {}", x.0, x.1)).collect::<Vec<_>>().join(", ");
+    ui.text_in(bx + 8.0, ry + 12.0, c.r() - 22.0 - bx - 8.0, &words, BODY, s.ink2);
+    c.h + 20.0
+}
+
+fn connect(ui: &mut Ui, st: &mut State, r: Rect, y0: f32, cmd: &mut Vec<WinCmd>) -> f32 {
     use ao_net::servers::Kind;
     let s = ui.skin;
     let mut y = y0;
@@ -278,6 +335,7 @@ fn connect(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     if hit && !st.more.busy_server { if st.more.form.url.trim().is_empty() || st.more.form.user.trim().is_empty() { st.more.note_server = "Fill in the address and user name first".into(); } else { st.server_connect(); } }
     ui.text_in(c.x + 38.0 + w, ry + 120.0, c.w - w - 70.0, &st.more.note_server.clone(), BODY, s.ink2);
     y += c.h + 20.0;
+    if nserv > 0 || !st.more.down.items().is_empty() { y += downloads(ui, st, r, y, cmd); }
     // Scrobbling
     let (c1, c2, used) = pair(r, y, 330.0, 330.0);
     panel(ui, c1);

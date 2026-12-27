@@ -127,6 +127,24 @@ impl Server {
     }
 }
 
+/// The original file, from the address the server keeps for downloads. It answers only accounts that may take copies.
+pub(crate) fn original(url: &str) -> Result<ureq::Response, crate::download::Error> {
+    use crate::download::Error;
+    let (sid, id) = url.trim_start_matches("ao:net/").split_once('/').ok_or(Error::NoServer)?;
+    let s = ALL.lock().iter().find(|s| s.id == sid).cloned().ok_or(Error::NoServer)?;
+    let r = match s.kind { Kind::Subsonic => s.sub("download.view", &[("id", id)]).call(), Kind::Jellyfin => s.jf(&format!("/Items/{id}/Download")).call() };
+    let r = match r { Ok(r) => r, Err(ureq::Error::Status(401 | 403, _)) => return Err(Error::NotAllowed), Err(e) => return Err(Error::Server(plain(e))) };
+    let kind = r.content_type().to_string();
+    if kind.contains("json") || kind.contains("xml") {
+        // Subsonic reports trouble as a normal answer.
+        let v: Value = r.into_json().unwrap_or_default();
+        let e = &v["subsonic-response"]["error"];
+        return Err(match (e["code"].as_i64(), e["message"].as_str()) { (Some(50), _) => Error::NotAllowed, (_, Some(m)) => Error::Server(m.into()), _ => Error::NotAudio });
+    }
+    if kind.starts_with("text/") { return Err(Error::NotAudio); }
+    Ok(r)
+}
+
 /// A file on its way. Readers wait for the part they need.
 struct Dl { path: PathBuf, have: Mutex<(u64, Option<Result<(), String>>)>, more: Condvar, total: u64 }
 struct Growing { d: Arc<Dl>, f: File, at: u64 }

@@ -229,7 +229,16 @@ fn masthead(ui: &mut Ui, st: &mut State, r: Rect, y: f32, art: u64, kind: &str, 
     let by = (c.b() - 38.0).max(my + 56.0);
     let (hit, bw) = ui.pill(id("m-play", 0), x, by, Some(Icon::Play), "Play", true);
     if hit { st.queue.shuffle = false; st.play(ids, 0); }
-    if ids.len() > 1 && ui.pill(id("m-shuf", 0), x + bw + 10.0, by, Some(Icon::Shuffle), "Shuffle", false).0 { st.shuffle_all(ids); }
+    let mut bx = x + bw + 10.0;
+    if ids.len() > 1 { let (hit, sw) = ui.pill(id("m-shuf", 0), bx, by, Some(Icon::Shuffle), "Shuffle", false); if hit { st.shuffle_all(ids); } bx += sw + 10.0; }
+    let mut by = by;
+    let away = st.dl_missing(ids);
+    if !away.is_empty() {
+        let going = st.more.down.items().iter().filter(|i| away.contains(&i.track.id) && matches!(i.state(), ao_net::download::State::Waiting | ao_net::download::State::Going)).count();
+        let l = if going > 0 { format!("{going} to go") } else { "Download".into() };
+        if bx + ui.t.width(&l, style(Face::Semi, 13.0)) + 58.0 > r.r() { bx = x; by += 46.0; }
+        if ui.pill(id("m-down", 0), bx, by, Some(Icon::Save), &l, false).0 && going == 0 { st.download(&away); }
+    }
     (by + 38.0 - y - 14.0).max(d) + 44.0
 }
 fn meta(lib: &Library, ids: &[TrackId], year: u32) -> String {

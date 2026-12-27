@@ -116,7 +116,9 @@ pub fn row(ui: &mut Ui, st: &mut State, r: Rect, ids: &[TrackId], i: usize, o: R
     ui.text_in(x, r.cy() - 18.0, tw - 16.0, &t.title, HEAD, if now { s.accent } else { s.ink });
     ui.text_in(x, r.cy() + 1.5, tw - 16.0, &show_artists(&t.artist), BODY, s.ink2);
     if wide { ui.text_in(x + tw, r.cy() - 9.0, col - tw - 12.0, &t.album, BODY, s.ink3); }
-    ui.text_r(right - 8.0, r.cy() - 8.0, &t.format(), MONO, if t.hires() { s.ink } else { s.ink3 });
+    let f = t.format();
+    ui.text_r(right - 8.0, r.cy() - 8.0, &f, MONO, if t.hires() { s.ink } else { s.ink3 });
+    if st.more.here.contains(&t.id) { let fw = ui.t.width(&f, MONO); ui.icon(Icon::Save, right - 8.0 - fw - 14.0, r.cy(), 13.0, s.accent); }
     let liked = st.liked(t.id);
     if liked || h > 0.01 {
         let q = ui.button(k ^ 5, heart);

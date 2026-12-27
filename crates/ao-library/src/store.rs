@@ -12,6 +12,9 @@ pub fn profile_dir(id: u64) -> PathBuf { let d = if id == 0 { root_dir() } else 
 pub fn data_dir() -> PathBuf { profile_dir(*PROFILE.read().unwrap()) }
 pub fn cache_dir() -> PathBuf { let d = home().map(|h| h.join("cache")).unwrap_or_else(|| dirs::cache_dir().unwrap_or_default().join("Aural Overdrive Player")); let _ = fs::create_dir_all(&d); d }
 
+/// Where downloads go until the listener picks a place.
+pub fn music_dir() -> PathBuf { home().map(|h| h.join("music")).unwrap_or_else(|| dirs::audio_dir().or_else(dirs::home_dir).unwrap_or_default().join("Aural Overdrive")) }
+
 pub fn load<T: DeserializeOwned + Default>(name: &str) -> T {
     let p = data_dir().join(name);
     match fs::read(&p) {

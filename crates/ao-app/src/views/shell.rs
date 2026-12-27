@@ -2,7 +2,7 @@ use super::*;
 use crate::{gfx::Frame, more::{Pick, Sleep, SLEEP}, player::Repeat};
 
 #[derive(Clone, PartialEq, Debug)]
-pub enum WinCmd { Drag, Min, Max, Close, AddFolder, ImportEq, Fullscreen, Reveal(TrackId), ImportLists, ExportList(u64), ExportEq, Backup, Restore, Avatar, Head, Mini, Update }
+pub enum WinCmd { Drag, Min, Max, Close, AddFolder, ImportEq, Fullscreen, Reveal(TrackId), ImportLists, ExportList(u64), ExportEq, Backup, Restore, Avatar, Head, Mini, Update, DownloadsTo }
 
 /// Ways to arrange the player. Each is a different way of listening, and every skin works in all of them.
 pub const LAYOUTS: [(&str, &str); 5] = [("Rail", "Navigation down the left, player below"), ("Crown", "Navigation across the top, named in full"), ("Deck", "Everything within reach along the bottom"), ("Studio", "The music stays beside you, always open"), ("Quiet", "Almost nothing but your library")];
@@ -543,6 +543,9 @@ fn menu(ui: &mut Ui, st: &mut State, cmd: &mut Vec<WinCmd>) {
         Menu::Track { id, at, list } => {
             let mut v = vec![(Icon::Next, "Play next".to_string(), 0u32), (Icon::Queue, "Add to queue".into(), 1), (if st.liked(*id) { Icon::HeartOn } else { Icon::Heart }, if st.liked(*id) { "Remove from favourites" } else { "Add to favourites" }.into(), 2),
                 (Icon::Plus, "Add to playlist…".into(), 3), (Icon::Disc, "Go to album".into(), 4), (Icon::Listen, "Go to artist".into(), 5), (Icon::Folder, if cfg!(windows) { "Show in Explorer" } else { "Show in Finder" }.into(), 6)];
+            if lib.get(*id).is_some_and(|t| t.path.starts_with("ao:net")) {
+                if st.more.here.contains(id) { v.push((Icon::Trash, "Remove download".into(), 9)); } else { let l = v.len() - 1; v[l] = (Icon::Save, "Download".into(), 8); }
+            }
             if list.is_some() { v.push((Icon::Trash, "Remove from playlist".into(), 7)); }
             (*id, *at, v)
         }
@@ -583,6 +586,8 @@ fn menu(ui: &mut Ui, st: &mut State, cmd: &mut Vec<WinCmd>) {
         5 => if let Some(k) = lib.lead.get(&tid) { st.go(View::Artist(*k)); },
         6 => cmd.push(WinCmd::Reveal(tid)),
         7 => if let Menu::Track { list: Some(l), .. } = m { if let Some(p) = st.user.playlists.iter_mut().find(|p| p.id == l) { p.tracks.retain(|x| *x != tid); st.save_soon(); } },
+        8 => st.download(&[tid]),
+        9 => st.dl_remove(tid),
         99 => { let n = st.new_playlist(Some(tid)); st.toast(format!("Created Playlist {n}"), false); }
         n => if let Some(p) = st.user.playlists.get_mut(n as usize - 100) { let name = p.name.clone(); if !p.tracks.contains(&tid) { p.tracks.push(tid); } st.save_soon(); st.toast(format!("Added to {name}"), false); },
     }

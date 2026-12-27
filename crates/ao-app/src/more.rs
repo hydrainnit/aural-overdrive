@@ -3,7 +3,7 @@
 use crate::state::*;
 use ao_engine::{Now, PlayState, TrackSpec};
 use ao_library::{analyze, art, covers, history::{self, Play, Stats}, lists, norm, store, Library, Playlist, Track, TrackId};
-use ao_net::{discord, remote, scrobble::{self, Accounts, Heard}, servers::{self, Server}, update::{self, Release}};
+use ao_net::{discord, download, remote, scrobble::{self, Accounts, Heard}, servers::{self, Server}, update::{self, Release}};
 use serde::{Deserialize, Serialize};
 use std::{collections::{HashMap, HashSet}, path::{Path, PathBuf}, sync::{atomic::{AtomicBool, AtomicUsize, Ordering::*}, Arc}, time::{Duration, Instant}};
 
@@ -42,7 +42,7 @@ pub struct Probe { pub back: Option<(TrackSpec, f64, bool)>, pub now: Now, pub w
 pub enum Net {
     Charts(Vec<ChartRow>), Cover { id: TrackId, art: u64, size: u64, mtime: u64, note: Option<String> }, CoversDone(usize, usize, Option<String>), Measured, Discord(String), Remote(remote::Cmd),
     Server(Result<Server, String>), Synced(String, Result<Vec<Track>, String>), Release(Result<Option<Release>, String>, bool), Got(Result<PathBuf, String>), Head(Result<PathBuf, String>), Sent(Vec<Heard>, Vec<Heard>, Option<String>),
-    LastToken(Result<(String, String), String>), LastSession(Result<(String, String), String>), LbUser(Result<String, String>), Lists(Vec<(String, Result<Vec<lists::Entry>, String>)>), Restore(PathBuf), Backup(PathBuf), Avatar(u64), SaveList(u64, PathBuf), SaveEq(PathBuf), OpenUrl(String),
+    LastToken(Result<(String, String), String>), LastSession(Result<(String, String), String>), LbUser(Result<String, String>), Lists(Vec<(String, Result<Vec<lists::Entry>, String>)>), Restore(PathBuf), Backup(PathBuf), Avatar(u64), SaveList(u64, PathBuf), SaveEq(PathBuf), OpenUrl(String), Saved, Place(PathBuf),
 }
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -53,7 +53,7 @@ pub struct More {
     pub hist: Vec<Play>, stats: Option<((usize, usize, u64), std::rc::Rc<Stats>)>, pub mixes: Option<(u64, std::rc::Rc<Vec<Mix>>)>, pub range: usize,
     pub charts: Vec<ChartRow>, pub charts_at: Option<Instant>, pub covers: Option<Arc<Job2>>, fresh: Vec<(TrackId, u64, u64, u64)>, fresh_at: Instant, pub measure: Option<Arc<Job2>>, album_gain: std::cell::RefCell<HashMap<u64, Option<f64>>>,
     pub accounts: Accounts, waiting: Waiting, sending: bool, pub last_token: Option<String>, pub note_scrobble: String, pub discord: Option<crossbeam_channel::Sender<discord::Msg>>, pub note_discord: String, told: (Option<TrackId>, bool, i64, String),
-    pub servers: Vec<Server>, pub form: Server, pub pass: String, pub note_server: String, pub busy_server: bool,
+    pub servers: Vec<Server>, pub form: Server, pub pass: String, pub note_server: String, pub busy_server: bool, pub down: download::Queue, /** the listener has not been told how the downloads went */ dl_open: bool, /** server tracks with a copy here */ pub here: HashSet<TrackId>,
     pub remote: Option<remote::Remote>, pub qr: Vec<Vec<bool>>, pub release: Option<Release>, pub note_update: String, pub update_at: Option<f32>, pub update_file: Option<PathBuf>, pub quit: bool,
     pub edit_home: bool, pub mini_at: crate::ui::Rect, pub who: bool, pub name: String, pub catch_key: Option<String>, pub set_tab: usize, pub sound_tab: usize, pub find: String, pub ab: Option<bool>, pub taps: Vec<f64>, pub round: bool, pub head_busy: Option<usize>, pub group_sort: usize, quiet_at: Option<Instant>, pub vol_at: f32, pub scale_drag: Option<f32>, pub vol_seen: f32, pub card: Option<(crate::ui::Rect, f32)>, raw_pal: Option<(u64, u8, art::Palette)>, pub maps: Vec<(u64, std::rc::Rc<crate::views::Map>)>, pub waves_at: usize, pub mini: bool, pub info: bool,
 }
@@ -62,10 +62,10 @@ impl More {
         let name = profiles.me().name.clone();
         More { profiles, mini_at: Default::default(), shots: std::env::args().any(|a| a == "--shots"), probe: None, sleep: None, heard: 0.0, ticked: Instant::now(), second: Instant::now(), lyric_retry: None, hist: history::load(), stats: None, mixes: None, range: 0, charts: vec![], charts_at: None, covers: None, fresh: vec![], fresh_at: Instant::now(), measure: None, album_gain: Default::default(),
             accounts: store::load("accounts.json"), waiting: store::load("scrobbles.json"), sending: false, last_token: None, note_scrobble: String::new(), discord: None, note_discord: "Off".into(), told: (None, false, -1, String::new()),
-            servers: vec![], form: Server::default(), pass: String::new(), note_server: String::new(), busy_server: false, remote: None, qr: vec![], release: None, note_update: String::new(), update_at: None, update_file: None, quit: false,
+            servers: vec![], form: Server::default(), pass: String::new(), note_server: String::new(), busy_server: false, down: download::Queue::new(download::Rules { folder: store::music_dir(), limit: 0 }), dl_open: false, here: HashSet::new(), remote: None, qr: vec![], release: None, note_update: String::new(), update_at: None, update_file: None, quit: false,
             edit_home: false, who: false, name, catch_key: None, set_tab: 0, sound_tab: 0, find: String::new(), ab: None, taps: vec![], round: false, head_busy: None, group_sort: 0, quiet_at: None, vol_at: -9.0, scale_drag: None, vol_seen: -1.0, card: None, raw_pal: None, maps: vec![], waves_at: 0, mini: false, info: false }
     }
-    pub fn busy(&self) -> bool { self.sleep.is_some() || self.covers.is_some() || self.measure.is_some() || self.busy_server || self.probe.is_some() || self.update_at.is_some() || !self.fresh.is_empty() }
+    pub fn busy(&self) -> bool { self.sleep.is_some() || self.covers.is_some() || self.measure.is_some() || self.busy_server || self.down.busy() || self.probe.is_some() || self.update_at.is_some() || !self.fresh.is_empty() }
 }
 
 /// Sections of the home page, in their first order.
@@ -118,7 +118,7 @@ impl State {
         self.probe_end(false); self.heard_done(); self.engine.pause();
         for j in [&self.more.covers, &self.more.measure].into_iter().flatten() { j.stop.store(true, Relaxed); }
         if let Some(d) = &self.more.discord { let _ = d.send(discord::Msg::Set(Default::default(), None)); }
-        self.more.remote = None;
+        self.more.remote = None; self.more.down.stop();
         self.save();
     }
 
@@ -328,6 +328,8 @@ impl State {
         self.engine.set_lag(self.lag());
         if self.more.shots { return; }
         self.more.servers = servers::load();
+        self.dl_rules(); self.dl_mark();
+        let d = self.dl_dir(); std::thread::spawn(move || download::sweep(&d));
         self.link_discord(); self.link_remote(); self.scrobble_send();
         if self.set.charts { self.load_charts(); }
         if self.set.check_updates && !self.set.repo.is_empty() { self.check_update(false); }
@@ -390,8 +392,29 @@ impl State {
     pub fn lb_check(&mut self) { if std::env::var_os("AO_FUZZ").is_some() { return; } let t = self.more.accounts.lb_token.clone(); self.send(move || Net::LbUser(scrobble::lb_check(&t))); }
     pub fn server_connect(&mut self) { if std::env::var_os("AO_FUZZ").is_some() { return; } let (f, p) = (self.more.form.clone(), std::mem::take(&mut self.more.pass)); self.more.busy_server = true; self.more.note_server = "Connecting…".into(); self.send(move || Net::Server(Server::connect(f.kind, &f.url, &f.user, &p))); }
     pub fn server_sync(&mut self, s: Server) { self.more.busy_server = true; self.more.note_server = format!("Reading {}…", s.name); self.send(move || { let r = s.sync(&|_| {}); Net::Synced(s.id.clone(), r) }); }
-    pub fn server_drop(&mut self, i: usize) { let s = self.more.servers.remove(i); servers::save(&self.more.servers); let pre = format!("ao:net/{}/", s.id); let t: Vec<Track> = self.lib.tracks.iter().filter(|t| !t.path.to_string_lossy().starts_with(&pre)).cloned().collect(); self.set_tracks(t); }
-    fn set_tracks(&mut self, t: Vec<Track>) { store::save("library.json", &t); self.lib = Arc::new(Library::build(t)); self.view_n += 1; self.after_scan(); if !self.query.is_empty() { self.search(); } }
+    pub fn server_drop(&mut self, i: usize) { let s = self.more.servers.remove(i); servers::save(&self.more.servers); let pre = format!("ao:net/{}/", s.id); let t: Vec<Track> = self.lib.tracks.iter().filter(|t| !t.path.to_string_lossy().starts_with(&pre)).cloned().collect(); self.more.note_server = format!("Disconnected from {}", s.name); self.set_tracks(t); self.keep_copies(); }
+    /// Copies whose server is gone stay in the library as ordinary files.
+    fn keep_copies(&mut self) { if download::orphans(&self.lib.tracks) { let d = self.dl_dir(); if self.set.folders.iter().any(|f| d.starts_with(f)) { self.scan(); } else { self.add_folder(d); } } }
+    fn set_tracks(&mut self, t: Vec<Track>) { let t = download::once(t); store::save("library.json", &t); self.lib = Arc::new(Library::build(t)); self.view_n += 1; self.dl_mark(); self.after_scan(); if !self.query.is_empty() { self.search(); } }
+    pub fn dl_dir(&self) -> PathBuf { self.set.dl_dir.clone().unwrap_or_else(store::music_dir) }
+    pub fn dl_rules(&self) { self.more.down.rules(download::Rules { folder: self.dl_dir(), limit: self.set.dl_max as u64 * 1_000_000 }); }
+    fn dl_mark(&mut self) { let all = download::all(); self.more.here = self.lib.tracks.iter().filter(|t| t.remote() && t.path.to_str().is_some_and(|p| all.contains(p))).map(|t| t.id).collect(); }
+    /// Which of these are on a server and not here yet.
+    pub fn dl_missing(&self, ids: &[TrackId]) -> Vec<TrackId> { ids.iter().copied().filter(|i| !self.more.here.contains(i) && self.lib.get(*i).is_some_and(|t| t.path.starts_with("ao:net"))).collect() }
+    pub fn download(&mut self, ids: &[TrackId]) {
+        if std::env::var_os("AO_FUZZ").is_some() { return; }
+        self.dl_rules();
+        let v: Vec<Track> = ids.iter().filter_map(|i| self.lib.get(*i)).cloned().collect();
+        let (tx, w) = (self.done_tx.clone(), self.wake.clone());
+        if !self.more.dl_open { self.more.down.clear(); }
+        let n = self.more.down.add(v, move |_, _| { let _ = tx.send(Done::Net(Net::Saved)); w(); });
+        if n > 0 { self.more.dl_open = true; self.toast(if n == 1 { "Downloading 1 track".to_string() } else { format!("Downloading {n} tracks") }, false); }
+    }
+    pub fn dl_remove(&mut self, id: TrackId) {
+        let Some(p) = self.lib.get(id).map(|t| t.path.clone()) else { return };
+        match download::remove(&p) { Ok(()) => { self.toast("Removed from this computer. It still streams from your server.", false); } Err(e) => self.toast(e, true) }
+        self.dl_mark();
+    }
     pub fn load_charts(&mut self) {
         if (self.more.shots && std::env::var_os("AO_CHARTS").is_none()) || self.more.charts_at.is_some_and(|t| t.elapsed().as_secs() < if self.more.charts.is_empty() { 60 } else { 600 }) { return; }
         self.more.charts_at = Some(Instant::now());
@@ -434,7 +457,7 @@ impl State {
         if v["app"] != "Aural Overdrive" { return Err("That is not an AO backup".into()); }
         let mut s: Settings = serde_json::from_value(v["settings"].clone()).map_err(|_| "The settings in that file are damaged")?;
         // Folders, devices and window places belong to this computer.
-        s.folders = self.set.folders.clone(); s.device = self.set.device.clone(); s.window = self.set.window; s.mini_at = None; s.remote = self.set.remote; if s.sofa.as_ref().is_some_and(|p| !p.exists()) { s.sofa = None; s.head = 1; }
+        s.folders = self.set.folders.clone(); s.dl_dir = self.set.dl_dir.clone(); s.device = self.set.device.clone(); s.window = self.set.window; s.mini_at = None; s.remote = self.set.remote; if s.sofa.as_ref().is_some_and(|p| !p.exists()) { s.sofa = None; s.head = 1; }
         let one = |x: &serde_json::Value| lists::Entry { path: x["path"].as_str().map(PathBuf::from), title: x["title"].as_str().unwrap_or("").into(), artist: x["artist"].as_str().unwrap_or("").into(), album: x["album"].as_str().unwrap_or("").into(), secs: x["secs"].as_f64().unwrap_or(0.0) };
         let all = |x: &serde_json::Value| x.as_array().into_iter().flatten().map(one).collect::<Vec<_>>();
         for i in lists::resolve(&self.lib, &all(&v["favourites"])).0 { if !self.user.favourites.contains(&i) { self.user.favourites.push(i); } }
@@ -454,9 +477,20 @@ impl State {
             Net::Discord(s) => self.more.note_discord = s,
             Net::Remote(c) => { use remote::Cmd::*; match c { Toggle => self.toggle(), Next => self.next(), Prev => self.prev(), Seek(s) => self.engine.seek(s), Volume(v) => self.volume(v), Shuffle => self.set_shuffle(), Repeat => self.cycle_repeat(), Jump(i) => self.jump(i), Like => if let Some(i) = self.now { self.like(i); }, Play(i) => if self.lib.get(i).is_some() { self.play(&[i], 0); }, PlayNext(i) => if self.lib.get(i).is_some() { self.queue.play_next(i); self.send_next(); } } self.tell_remote(); }
             Net::Server(r) => match r { Ok(s) => { self.more.servers.push(s.clone()); servers::save(&self.more.servers); self.more.form = Server { kind: s.kind, ..Default::default() }; self.server_sync(s); } Err(e) => { self.more.busy_server = false; self.more.note_server = e; } },
-            Net::Synced(id, r) => { self.more.busy_server = false; match r { Ok(v) => { let pre = format!("ao:net/{id}/"); let n = v.len(); let mut t: Vec<Track> = self.lib.tracks.iter().filter(|t| !t.path.to_string_lossy().starts_with(&pre)).cloned().collect(); t.extend(v); self.set_tracks(t); self.more.note_server = format!("{n} tracks ready to stream"); } Err(e) => self.more.note_server = e } }
+            Net::Synced(id, r) => { self.more.busy_server = false; match r { Ok(v) => { let pre = format!("ao:net/{id}/"); let n = v.len(); let mut t: Vec<Track> = self.lib.tracks.iter().filter(|t| !t.path.to_string_lossy().starts_with(&pre)).cloned().collect(); t.extend(v); self.set_tracks(t); self.keep_copies(); self.more.note_server = format!("{n} tracks ready to stream"); } Err(e) => self.more.note_server = e } }
             Net::Release(r, asked) => match r { Ok(Some(r)) => { let new = update::newer(&r.version, env!("CARGO_PKG_VERSION")); self.more.note_update = if new { format!("Version {} is available", r.version) } else { "You have the newest version".into() }; if new && !asked { self.toast(format!("Version {} is available in Settings, About", r.version), false); } self.more.release = Some(r); } Ok(None) => self.more.note_update = "Nothing has been published there yet".into(), Err(e) => if asked { self.more.note_update = e; } else { self.more.note_update.clear(); } },
             Net::Got(r) => { self.more.update_at = None; match r { Ok(p) => { self.more.update_file = Some(p); self.more.note_update = "Ready to install".into(); } Err(e) => self.more.note_update = e } }
+            Net::Saved => {
+                self.dl_mark();
+                if self.more.dl_open && self.more.down.items().iter().all(|i| matches!(i.state(), download::State::Done | download::State::Failed(_))) {
+                    self.more.dl_open = false;
+                    let v = self.more.down.items();
+                    let good = v.iter().filter(|i| i.state() == download::State::Done).count();
+                    let bad: Vec<download::Error> = v.iter().filter_map(|i| match i.state() { download::State::Failed(e) if e != download::Error::Stopped => Some(e), _ => None }).collect();
+                    match (good, bad.first()) { (_, Some(e)) => self.toast(if bad.len() == 1 { e.to_string() } else { format!("{} tracks were not downloaded. {e}", bad.len()) }, true), (0, _) => {} (1, _) => self.toast("Downloaded 1 track", false), (n, _) => self.toast(format!("Downloaded {n} tracks"), false) }
+                }
+            }
+            Net::Place(p) => { self.set.dl_dir = Some(p); self.dl_rules(); self.save_soon(); }
             Net::Head(r) => { self.more.head_busy = None; match r { Ok(p) => self.use_head(p), Err(e) => self.toast(e, true) } }
             Net::Sent(l, b, e) => { self.more.sending = false; let (n, m) = (std::mem::take(&mut self.more.waiting.last), std::mem::take(&mut self.more.waiting.lb)); self.more.waiting = Waiting { last: l.into_iter().chain(n).collect(), lb: b.into_iter().chain(m).collect() }; self.more.note_scrobble = match e { Some(e) => format!("{e}. {} waiting.", self.more.waiting.last.len().max(self.more.waiting.lb.len())), None => "Up to date".into() }; if !self.more.shots { store::save("scrobbles.json", &self.more.waiting); } }
             Net::LastToken(r) => match r { Ok((t, u)) => { self.more.last_token = Some(t); self.more.note_scrobble = "Allow AO in your browser, then come back and press Finish".into(); open_url(&u); } Err(e) => self.more.note_scrobble = e },

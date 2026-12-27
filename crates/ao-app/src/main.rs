@@ -472,7 +472,8 @@ impl Live {
             WinCmd::Restore => { let d = self.dialog("Choose a backup").add_filter("AO backup", &["json"]).pick_file(); self.save_to(d, more::Net::Restore); }
             WinCmd::Head => { let d = self.dialog("Choose a SOFA file").add_filter("Head measurements", &["sofa"]).pick_file(); self.save_to(d, |p| more::Net::Head(Ok(p))); }
             WinCmd::Avatar => { let d = self.dialog("Choose a picture").add_filter("Pictures", &["png", "jpg", "jpeg", "webp", "bmp", "gif"]).pick_file(); self.save_to(d, |p| more::Net::Avatar(std::fs::read(p).map(|b| ao_library::art::store(&b)).unwrap_or(0))); }
-            WinCmd::Reveal(id) => if let Some(t) = self.st.lib.get(id) { reveal(&t.path); },
+            WinCmd::Reveal(id) => if let Some(t) = self.st.lib.get(id) { reveal(&ao_net::download::local(&t.path).unwrap_or_else(|| t.path.clone())); },
+            WinCmd::DownloadsTo => { let d = rfd::AsyncFileDialog::new().set_title("Choose where downloads go").set_parent(&*self.win).pick_folder(); self.save_to(d, more::Net::Place); }
         }
         false
     }

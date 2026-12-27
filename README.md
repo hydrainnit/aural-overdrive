@@ -22,6 +22,12 @@ This makes `dist/Aural Overdrive.app`, signed for the Mac that built it.
 
 `.github/workflows/build.yml` builds and tests both on GitHub.
 
+## Your own music server
+
+Connect Navidrome, any Subsonic server or Jellyfin in Settings, Connections. Tracks stream as the original files, and
+Download keeps a copy here that plays with no connection. The server decides which accounts may download. Files arrive
+under a temporary name and take their real one only when complete.
+
 ## How it is put together
 
 | Crate | Job |

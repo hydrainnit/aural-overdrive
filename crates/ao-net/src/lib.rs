@@ -1,6 +1,7 @@
 //! Everything that talks to the outside: scrobbling, Discord, music servers, the phone remote and updates.
 //! Nothing here runs until the listener turns it on.
 pub mod discord;
+pub mod download;
 pub mod remote;
 pub mod scrobble;
 pub mod servers;

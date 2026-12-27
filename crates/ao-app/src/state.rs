@@ -50,6 +50,8 @@ pub struct Settings {
     pub keys: BTreeMap<String, String>,
     // Mini player and connections
     pub mini_at: Option<(f64, f64)>, pub mini_auto: bool, pub notch: bool, pub mini_vis: bool, pub remote: bool, pub repo: String, pub check_updates: bool, pub presence: ao_net::discord::Presence,
+    /// Downloads from the listener's own server: where to, and the largest single file in MB (0 for any).
+    pub dl_dir: Option<PathBuf>, pub dl_max: u32,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -58,7 +60,7 @@ impl Default for Settings {
             preamp: 0.0, my_presets: vec![], headphones: false, upmix: 0, direct: true, speakers: 0, room_size: 0.35, distance: 2.0, front: 30.0, lfe: 0.0, no_sub: false, head: 1, sofa: None, lag: 0, lag_auto: true, fade_ms: 120, gain_offset: 0.0,
             scene: 0, backdrop: true, focus: 0, sens: 1.0, accent_from: 0, accent: [0.78, 0.94, 0.29], cover_mode: 0, ui_scale: 1.0, header_tint: false, layout: 0, surface: 0, lyric_style: 0, lyric_size: 1.0, ruby: true, translate: true,
             home: vec![], sort: [0, 0], desc: [false; 2], charts: true, country: "us".into(), auto_lyrics: true, auto_art: false, keys: BTreeMap::new(),
-            mini_at: None, mini_auto: false, notch: false, mini_vis: true, remote: false, repo: option_env!("AO_REPO").unwrap_or("").into(), check_updates: true, presence: Default::default() }
+            mini_at: None, mini_auto: false, notch: false, mini_vis: true, remote: false, repo: option_env!("AO_REPO").unwrap_or("").into(), check_updates: true, presence: Default::default(), dl_dir: None, dl_max: 2000 }
     }
 }
 impl Settings {
@@ -162,7 +164,7 @@ impl State {
         let t = self.lib.get(e.id)?;
         let a = self.waves.get(&t.id).cloned().or_else(|| if self.set.normalization > 0 { analyze::cached(&t.path, t.size).map(Arc::new) } else { None });
         let gain = ReplayGain { track_gain: t.rg_track.or(a.as_ref().and_then(|a| a.gain_db())), track_peak: t.rg_track_peak.or(a.as_ref().map(|a| a.peak)), album_gain: t.rg_album.or_else(|| self.album_gain(t.id)), album_peak: t.rg_album_peak };
-        Some(TrackSpec { token: e.token | pass << 48, path: t.path.clone(), gain })
+        Some(TrackSpec { token: e.token | pass << 48, path: ao_net::download::local(&t.path).unwrap_or_else(|| t.path.clone()), gain })
     }
     pub fn play(&mut self, ids: &[TrackId], at: usize) { if ids.is_empty() { return; } self.queue.set(ids, at); self.fails = 0; self.start(); }
     pub fn shuffle_all(&mut self, ids: &[TrackId]) {
@@ -213,7 +215,7 @@ impl State {
         self.hero(art_key(&t));
         let _ = self.fast.send(Job::Lyrics(t.clone(), false));
         self.want_wave.store(id, Relaxed);
-        if !self.waves.contains_key(&id) && !t.remote() { let _ = self.slow.send(Job::Wave(t)); }
+        if !self.waves.contains_key(&id) { if let Some(t) = here(t) { let _ = self.slow.send(Job::Wave(t)); } }
     }
     pub fn find_lyrics(&mut self) { if let Some(t) = self.now.and_then(|i| self.lib.get(i)).cloned() { self.lyrics_state = LyricState::Loading; let (tx, wake, w) = (self.done_tx.clone(), self.wake.clone(), self.want_wave.clone()); std::thread::spawn(move || { let _ = tx.send(run(Job::Lyrics(t, true), &w)); wake(); }); } }
 
@@ -292,6 +294,8 @@ impl State {
                     // Server music lives beside the folders and is refreshed on its own.
                     t.extend(self.lib.tracks.iter().filter(|t| t.remote()).cloned());
                     t.sort_by_key(|t| t.id); t.dedup_by_key(|t| t.id);
+                    let mut t = ao_net::download::once(t);
+                    t.sort_by_key(|t| t.id);
                     let before = self.lib.tracks.len();
                     self.scanning = None;
                     let sig = |v: &[Track]| { let mut s: Vec<_> = v.iter().map(|t| (t.id, t.size, t.mtime)).collect(); s.sort_unstable(); s };
@@ -324,6 +328,9 @@ impl State {
     }
     pub fn needs_wake(&self) -> bool { self.dirty.is_some() || !self.toasts.is_empty() || self.scanning.is_some() || self.more.busy() }
 }
+
+/// The track as a file on this computer: itself, or the downloaded copy of a server track.
+fn here(t: Track) -> Option<Track> { if !t.remote() { return Some(t); } ao_net::download::local(&t.path).map(|path| Track { path, ..t }) }
 
 /// Slider position to gain: roughly even loudness steps, exactly 1.0 at the top.
 pub fn taper(v: f32) -> f32 { if v >= 0.999 { 1.0 } else if v <= 0.001 { 0.0 } else { v.powf(2.6) } }
