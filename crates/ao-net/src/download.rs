@@ -101,14 +101,16 @@ fn extension(r: &ureq::Response, t: &Track) -> Option<String> {
 fn waiting(folder: &Path) -> PathBuf { folder.join(".ao-downloading") }
 /// Removes the unfinished file however the download ends.
 struct Part(PathBuf);
-impl Drop for Part { fn drop(&mut self) { let _ = fs::remove_file(&self.0); if let Some(d) = self.0.parent() { let _ = fs::remove_dir(d); } } }
+/// Held while the waiting folder is made or cleared away, so that one download never removes it under another.
+static TIDY: Mutex<()> = Mutex::new(());
+impl Drop for Part { fn drop(&mut self) { let _one = TIDY.lock(); let _ = fs::remove_file(&self.0); if let Some(d) = self.0.parent() { let _ = fs::remove_dir(d); } } }
 /// Leftovers from a crash or a power cut.
 pub fn sweep(folder: &Path) {
     for e in fs::read_dir(waiting(folder)).into_iter().flatten().flatten() {
         let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|a| a > Duration::from_secs(3600));
         if old && e.path().extension().is_some_and(|x| x == "part") { let _ = fs::remove_file(e.path()); }
     }
-    let _ = fs::remove_dir(waiting(folder));
+    let _one = TIDY.lock(); let _ = fs::remove_dir(waiting(folder));
 }
 /// Give a finished file its real name without ever replacing another.
 fn settle(part: &Path, dir: &Path, name: &str) -> Result<PathBuf, Error> {
@@ -144,12 +146,7 @@ pub fn save(t: &Track, folder: &Path, limit: u64, m: &Meter) -> Result<PathBuf, 
     m.got.store(0, Relaxed); m.total.store(want, Relaxed);
     let wait = waiting(folder);
     let part = Part(wait.join(format!("{}.part", random(8))));
-    // Another download that just ended may tidy the folder away between the two steps.
-    let mut tries = 0;
-    let mut f = loop {
-        fs::create_dir_all(&wait)?;
-        match File::options().write(true).create_new(true).open(&part.0) { Ok(f) => break f, Err(e) if e.kind() == io::ErrorKind::NotFound && tries < 20 => tries += 1, Err(e) => return Err(e.into()) }
-    };
+    let mut f = { let _one = TIDY.lock(); fs::create_dir_all(&wait)?; File::options().write(true).create_new(true).open(&part.0)? };
     let (mut r, mut b, mut got) = (r.into_reader(), vec![0u8; 128 << 10], 0u64);
     loop {
         if m.stop.load(Relaxed) { return Err(Error::Stopped); }
@@ -315,7 +312,7 @@ mod tests {
         most.store(0, SeqCst);
         assert_eq!(q.add((0..6).map(|i| track("s1", &format!("q{i}"), &format!("Q{i}"))), |_, _| {}), 6);
         while q.busy() { std::thread::sleep(Duration::from_millis(5)); }
-        assert!(q.items().iter().all(|i| i.state() == State::Done) && files(&d).len() == 7);
+        assert_eq!((q.items().iter().map(|i| i.state()).filter(|s| *s != State::Done).collect::<Vec<_>>(), files(&d).len()), (vec![], 7), "{:?}", files(&d));
         assert_eq!(most.load(SeqCst), 2);
         q.clear(); assert!(q.items().is_empty());
         q.add([track("s1", "slow", "Slow"), track("s1", "slow", "Slow")], |_, _| {});

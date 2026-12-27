@@ -551,8 +551,8 @@ pub const SLEEP: [&str; 7] = ["Off", "15 minutes", "30 minutes", "45 minutes", "
 fn heard(t: &Track, at: u64) -> Heard { Heard { title: t.title.clone(), artist: ao_library::primary_artist(&t.artist), album: if t.album == t.title { String::new() } else { t.album.clone() }, album_artist: t.album_artist.clone(), no: t.track_no, secs: t.secs as u32, at } }
 /// Who made AO, and where it lives.
 pub const MAKER: &str = "Hydra";
-pub const REPO: &str = "OWNER/aural-overdrive";
-pub const SITE: &str = "https://OWNER.github.io/aural-overdrive/";
+pub const REPO: &str = "hydrainnit/aural-overdrive";
+pub const SITE: &str = "https://hydrainnit.github.io/aural-overdrive/";
 /// The licence of every component, from the file that ships with the app.
 pub fn open_licences() { if std::env::var_os("AO_FUZZ").is_some() { return; }
     let f = std::env::current_exe().ok().and_then(|e| { let d = e.parent()?; [d.join("../Resources/Licences.html"), d.join("Licences.html")].into_iter().find(|p| p.is_file()) }).and_then(|p| p.canonicalize().ok());

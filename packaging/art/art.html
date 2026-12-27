@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><!-- Installer pictures. Rendered by packaging/art/render.sh; the hash picks one. -->
+<style>
+@font-face{font-family:C;src:url(../../assets/fonts/AOCondensed.ttf)}@font-face{font-family:T;src:url(../../assets/fonts/AOText.ttf)}@font-face{font-family:M;src:url(../../assets/fonts/AOTextMedium.ttf)}
+*{margin:0;box-sizing:border-box}html,body{background:#07070A;color:#F4F3F0;font:14px/1.45 T;overflow:hidden}body>div{display:none;position:relative;overflow:hidden}
+.room{background:radial-gradient(60% 75% at 12% 8%,#7a1330cc,transparent 70%),radial-gradient(60% 80% at 92% 100%,#2a1a9ed9,transparent 72%),radial-gradient(55% 60% at 70% 20%,#8a1f8f8c,transparent 70%),radial-gradient(40% 50% at 30% 100%,#0d3a7a99,transparent 70%),#07070A}
+h1{font:400 1em/1 C;letter-spacing:.005em;text-transform:uppercase}svg{position:absolute;overflow:visible}
+#dmg{width:660px;height:420px}#dmg h1{position:absolute;left:0;right:0;top:34px;text-align:center;font-size:44px}#dmg p{position:absolute;left:0;right:0;top:84px;text-align:center;color:#f4f3f0b8}
+.pad{position:absolute;top:138px;width:176px;height:200px;border-radius:30px;background:linear-gradient(#ffffff1f,#ffffff0d);border:1px solid #ffffff2e;overflow:hidden}.pad i{position:absolute;left:12px;right:12px;bottom:14px;height:28px;border-radius:14px;background:#928d9f}
+#side{width:328px;height:628px}#side h1{position:absolute;left:32px;bottom:90px;font-size:65px;line-height:.92}#side p{position:absolute;left:34px;bottom:44px;color:#f4f3f0b8;font-size:19px}
+#small{width:220px;height:220px;background:#fff}
+</style>
+<div id="dmg" class="room"><h1>Aural Overdrive</h1><p>Drag it into Applications</p><div class="pad" style="left:87px"><i></i></div><div class="pad" style="left:397px"><i></i></div>
+<svg style="left:272px;top:196px" width="116" height="64" viewBox="0 0 116 64" fill="none" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="g"><stop stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff"/></linearGradient><filter id="b" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="7"/></filter></defs><g stroke="url(#g)" stroke-width="5"><path filter="url(#b)" opacity=".7" d="M8 32c8-18 12-22 20-22h4c12 0 16 44 30 44h4c8 0 12-8 18-22h20"/><path d="M8 32c8-18 12-22 20-22h4c12 0 16 44 30 44h4c8 0 12-8 18-22h20M92 20l12 12-12 12"/></g></svg></div>
+<div id="side" class="room"><img src="../../assets/brand/ao-symbol-color.svg" style="position:absolute;left:24px;top:34px;width:132px"><svg style="left:-40px;top:190px" width="420" height="190" viewBox="0 0 420 190" fill="none" stroke="#fff" stroke-linecap="round"><g id="w"></g></svg><h1>Aural<br>Overdrive</h1><p>Music, as it was made</p></div>
+<div id="small"><img src="../icon-512.png" style="width:220px;height:220px;display:block"></div>
+<script>
+const k=location.hash.slice(1);document.getElementById(k).style.display='block';
+let o='';for(let i=0;i<46;i++){const x=6+i*9.1,h=8+78*Math.abs(Math.sin(i*.42)*Math.cos(i*.13+.4))*Math.exp(-Math.pow((i-24)/17,2));o+=`<path stroke-width="4" opacity="${(.18+.7*h/86).toFixed(2)}" d="M${x} ${95-h}V${95+h}"/>`}document.getElementById('w').innerHTML=o;
+</script>
