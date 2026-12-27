@@ -97,6 +97,7 @@ pub fn run(dir: &str, only: Option<&str>) {
     st.set.eq_on = false; st.set.headphones = false; st.dsp_changed();
     st.go(View::Settings);
     for (i, n) in views::SET_TABS.iter().enumerate() { st.more.set_tab = i; go(&format!("09-settings-{}", n.to_lowercase()), &mut st, 1.3, size, away); }
+    st.more.set_tab = 3; scroll.set(4000.0); go("09-settings-connections-end", &mut st, 1.6, size, away);
     st.more.set_tab = 0;
     for (i, n) in ["genres", "years", "folders", "playlists", "map"].iter().enumerate() { st.go(View::Library); st.tab = i + 3; go(&format!("16-lib-{n}"), &mut st, 1.4, size, away); }
     st.tab = 0;

@@ -84,6 +84,7 @@ never leaves your own network.
 - **Feel the beat.** On a Mac with a Force Touch trackpad, the bass taps your fingertips in time.
 - **Missing sleeves, found.** Turn it on and AO finds the artwork your files lack and saves it in them, once it has checked that
   the sound is identical.
+- **On Discord, if you like.** Friends see the song, the cover and whether it is bit-perfect. One switch in Settings, Connections.
 - **Yours alone.** Your listening history stays on your computer. Last.fm and ListenBrainz only if you connect them.
 
 ## Get it

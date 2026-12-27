@@ -5,10 +5,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{collections::HashMap, io::{Read, Write}, time::{Duration, Instant}};
 
+/// AO as Discord knows it. This number is public; it names the app and its three pictures.
+pub const APP: &str = "1586742239676342275";
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
-pub struct Presence { pub on: bool, pub app_id: String, pub line1: String, pub line2: String, pub hover: String, pub cover: bool, pub elapsed: bool, pub paused: bool, pub badge: bool, pub button_label: String, pub button_url: String }
-impl Default for Presence { fn default() -> Self { Presence { on: false, app_id: String::new(), line1: "{title}".into(), line2: "{artist}".into(), hover: "{album} · {format}".into(), cover: true, elapsed: true, paused: true, badge: true, button_label: String::new(), button_url: String::new() } } }
+pub struct Presence { pub on: bool, pub line1: String, pub line2: String, pub hover: String, pub cover: bool, pub elapsed: bool, pub paused: bool, pub badge: bool, pub button_label: String, pub button_url: String }
+impl Default for Presence { fn default() -> Self { Presence { on: false, line1: "{title}".into(), line2: "{artist}".into(), hover: "{album} · {format}".into(), cover: true, elapsed: true, paused: true, badge: true, button_label: String::new(), button_url: String::new() } } }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Playing { pub title: String, pub artist: String, pub album: String, pub year: u32, pub genre: String, pub format: String, pub path: String, pub output: String, pub lyric: String, pub preset: String, pub secs: f64, pub dur: f64, pub playing: bool }
 
@@ -30,7 +33,9 @@ pub fn activity(c: &Presence, p: &Playing, cover: Option<&str>, now_ms: i64) -> 
     let mut a = json!({ "type": 2, "status_display_type": 2 });
     for (k, t) in [("details", &c.line1), ("state", &c.line2)] { let s = fill(t, p); if !s.is_empty() { a[k] = s.into(); } }
     let hover = fill(&c.hover, p);
-    if let Some(u) = cover { a["assets"]["large_image"] = u.into(); if !hover.is_empty() { a["assets"]["large_text"] = hover.into(); } }
+    // AO's own mark stands in when there is no cover to show.
+    a["assets"]["large_image"] = cover.unwrap_or("logo").into();
+    if !hover.is_empty() { a["assets"]["large_text"] = hover.into(); }
     if c.badge { a["assets"]["small_image"] = if p.playing { "playing" } else { "paused" }.into(); a["assets"]["small_text"] = if !p.playing { "Paused".to_string() } else if p.path.is_empty() { "Playing".into() } else { p.path.clone() }.into(); }
     if c.elapsed && p.playing { let s = now_ms - (p.secs * 1000.0) as i64; a["timestamps"] = json!({ "start": s, "end": s + (p.dur * 1000.0) as i64 }); }
     if !c.button_label.trim().is_empty() && c.button_url.starts_with("https://") { a["buttons"] = json!([{ "label": c.button_label.chars().take(32).collect::<String>(), "url": c.button_url }]); }
@@ -64,7 +69,7 @@ pub enum Msg { Set(Presence, Option<Playing>) }
 pub fn start(note: impl Fn(String) + Send + 'static) -> Sender<Msg> {
     let (tx, rx) = unbounded::<Msg>();
     std::thread::Builder::new().name("ao-discord".into()).spawn(move || {
-        let (mut pipe, mut on): (Option<Pipe>, String) = (None, String::new());
+        let mut pipe: Option<Pipe> = None;
         let (mut want, mut dirty, mut tried, mut sent): (Option<(Presence, Option<Playing>)>, bool, Option<Instant>, Option<Instant>) = (None, false, None, None);
         let mut covers: HashMap<String, Option<String>> = HashMap::new();
         let mut last = String::new();
@@ -72,13 +77,12 @@ pub fn start(note: impl Fn(String) + Send + 'static) -> Sender<Msg> {
         loop {
             match rx.recv_timeout(Duration::from_secs(2)) { Ok(Msg::Set(c, p)) => { want = Some((c, p)); dirty = true; while let Ok(Msg::Set(c, p)) = rx.try_recv() { want = Some((c, p)); } } Err(RecvTimeoutError::Timeout) => {} Err(_) => return }
             let Some((c, p)) = &want else { continue };
-            if !c.on || c.app_id.trim().is_empty() { if let Some(mut p) = pipe.take() { let _ = put(&mut p, 1, &json!({ "cmd": "SET_ACTIVITY", "args": { "pid": std::process::id(), "activity": null }, "nonce": "0" })); } say(if c.on { "Add an application ID to begin" } else { "Off" }); continue; }
-            if on != c.app_id { pipe = None; tried = None; }
+            if !c.on { if let Some(mut p) = pipe.take() { let _ = put(&mut p, 1, &json!({ "cmd": "SET_ACTIVITY", "args": { "pid": std::process::id(), "activity": null }, "nonce": "0" })); } say("Off"); continue; }
             if pipe.is_none() && tried.is_none_or(|t| t.elapsed().as_secs() > 15) {
                 tried = Some(Instant::now());
                 match open() {
                     None => say("Discord is not running"),
-                    Some(mut p) => { let r = put(&mut p, 0, &json!({ "v": 1, "client_id": c.app_id.trim() })).and_then(|_| take(&mut p)); match r { Ok(v) if v["evt"] == "READY" => { say(&format!("Connected as {}", v["data"]["user"]["username"].as_str().unwrap_or("you"))); pipe = Some(p); on = c.app_id.clone(); dirty = true; } _ => { on = c.app_id.clone(); say("Discord does not know that application ID"); } } }
+                    Some(mut p) => { let r = put(&mut p, 0, &json!({ "v": 1, "client_id": APP })).and_then(|_| take(&mut p)); match r { Ok(v) if v["evt"] == "READY" => { say(&format!("Connected as {}", v["data"]["user"]["username"].as_str().unwrap_or("you"))); pipe = Some(p); dirty = true; } _ => say("Discord did not answer. AO will try again"), } }
                 }
             }
             // Discord takes about five updates in twenty seconds.
@@ -106,6 +110,22 @@ mod tests {
         let a = activity(&Presence::default(), &p, Some("u"), 1_000_000);
         assert_eq!((a["details"].as_str(), a["timestamps"]["start"].as_i64(), a["timestamps"]["end"].as_i64()), (Some("Song"), Some(990_000), Some(1_090_000)));
         assert!(a.get("buttons").is_none());
+        assert_eq!((a["assets"]["large_image"].as_str(), activity(&Presence::default(), &p, None, 0)["assets"]["large_image"].as_str()), (Some("u"), Some("logo")));
         let mut b = vec![]; put(&mut b, 1, &json!({"a":1})).unwrap(); assert_eq!(take(&mut &b[..]).unwrap()["a"], 1);
+    }
+    /// Shows a song on the Discord app that is running here for ten seconds: `cargo test real_discord -- --nocapture --ignored`
+    #[test]
+    #[ignore]
+    fn real_discord() {
+        let mut d = open().expect("Discord is not running");
+        put(&mut d, 0, &json!({ "v": 1, "client_id": APP })).unwrap();
+        assert_eq!(take(&mut d).unwrap()["evt"], "READY");
+        let mut say = |a: Value| { put(&mut d, 1, &json!({ "cmd": "SET_ACTIVITY", "args": { "pid": std::process::id(), "activity": a }, "nonce": "1" })).unwrap(); let r = take(&mut d).unwrap(); println!("DISCORD {}", r); assert_ne!(r["evt"], "ERROR"); };
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
+        let p = Playing { title: "Undertow".into(), artist: "Low Orbit Choir".into(), album: "Tidewater".into(), format: "FLAC 24/96".into(), path: "Bit-perfect".into(), secs: 61.0, dur: 257.0, playing: true, ..Default::default() };
+        say(activity(&Presence::default(), &p, None, now)); std::thread::sleep(Duration::from_secs(5));
+        say(activity(&Presence::default(), &Playing { playing: false, ..p }, None, now)); std::thread::sleep(Duration::from_secs(5));
+        say(Value::Null);
+        let c = cover(&Playing { title: "Get Lucky".into(), artist: "Daft Punk".into(), album: "Random Access Memories".into(), ..Default::default() }); println!("COVER {c:?}"); assert!(c.is_some());
     }
 }

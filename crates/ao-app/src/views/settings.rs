@@ -414,10 +414,10 @@ fn connect(ui: &mut Ui, st: &mut State, r: Rect, y0: f32, cmd: &mut Vec<WinCmd>)
     if ui.toggle(id("dc-on", 0), c2.r() - 64.0, c2.y + 22.0, p.on) { p.on = !p.on; }
     ui.text_in(x + 100.0, c2.y + 25.0, cw - 170.0, &st.more.note_discord.clone(), BODY, s.ink3);
     let hw = (cw - 10.0) / 2.0;
-    entry(ui, "dc-id", rect(x, c2.y + 54.0, hw, 0.0), "Application ID", &mut p.app_id, "From discord.com/developers", false);
-    entry(ui, "dc-1", rect(x + hw + 10.0, c2.y + 54.0, hw, 0.0), "First line", &mut p.line1, "{title}", false);
-    entry(ui, "dc-2", rect(x, c2.y + 116.0, hw, 0.0), "Second line", &mut p.line2, "{artist}", false);
-    entry(ui, "dc-3", rect(x + hw + 10.0, c2.y + 116.0, hw, 0.0), "On hover", &mut p.hover, "{album} · {format}", false);
+    entry(ui, "dc-1", rect(x, c2.y + 54.0, hw, 0.0), "First line", &mut p.line1, "{title}", false);
+    entry(ui, "dc-2", rect(x + hw + 10.0, c2.y + 54.0, hw, 0.0), "Second line", &mut p.line2, "{artist}", false);
+    entry(ui, "dc-3", rect(x, c2.y + 116.0, hw, 0.0), "On hover", &mut p.hover, "{album} · {format}", false);
+    wrap(ui, x + hw + 10.0, c2.y + 134.0, hw, "Covers come from Apple’s public catalogue, asked for by song and artist.", BODY, s.ink3);
     let mut fx = x;
     for (k, l, v) in [("dc-c", "Cover", &mut p.cover), ("dc-e", "Time", &mut p.elapsed), ("dc-b", "Quality badge", &mut p.badge), ("dc-p", "While paused", &mut p.paused)] { let (hit, w) = ui.chip(id(k, 0), fx, c2.y + 186.0, l, *v); if hit { *v = !*v; } fx += w + 6.0; }
     if let Some(n) = st.playing_now() { ui.text(x, c2.y + 230.0, "Friends will see", style(Face::Medium, 11.5), s.ink3); ui.text_in(x, c2.y + 248.0, cw, &ao_net::discord::fill(&p.line1, &n), HEAD, s.ink); ui.text_in(x, c2.y + 268.0, cw, &ao_net::discord::fill(&p.line2, &n), BODY, s.ink2); }

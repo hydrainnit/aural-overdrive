@@ -10,4 +10,5 @@ The first release.
 - Navidrome, Subsonic and Jellyfin, with downloads for listening offline
 - A remote for your phone, with your whole library in it
 - A small player that floats, and lives in the notch on Macs that have one
+- Discord Rich Presence, with covers, once you switch it on
 - Feel the beat through the trackpad, on Macs
