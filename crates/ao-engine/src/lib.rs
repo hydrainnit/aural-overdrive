@@ -12,6 +12,8 @@ pub mod room;
 pub mod signal;
 pub mod source;
 
+#[cfg(target_os = "macos")]
+pub use engine::Feed;
 pub use engine::{Engine, EngineConfig, Event, Normalization, Now, PlayState, ReplayGain, Status, TrackSpec};
 pub use output::{DeviceInfo, OutputInfo, OutputMode};
 pub use render::DspSettings;

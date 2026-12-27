@@ -28,6 +28,12 @@ Connect Navidrome, any Subsonic server or Jellyfin in Settings, Connections. Tra
 Download keeps a copy here that plays with no connection. The server decides which accounts may download. Files arrive
 under a temporary name and take their real one only when complete.
 
+## Feel the beat (Mac)
+
+Settings, Reactivity taps a Force Touch trackpad in time with the bass, mids, treble or everything. Beats are found in
+audio that has not been heard yet, so taps land with the sound. Apple offers no public way to choose a tap's strength, so
+this uses the system's private trackpad library. The Windows build contains none of it.
+
 ## How it is put together
 
 | Crate | Job |

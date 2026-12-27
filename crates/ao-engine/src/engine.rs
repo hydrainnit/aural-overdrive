@@ -49,6 +49,20 @@ struct Marker { start: u64, token: u64, offset: f64, info: SourceInfo, gain_db: 
 struct Common { sh: Arc<Shared>, markers: Mutex<VecDeque<Marker>>, state: Mutex<PlayState>, out: Mutex<Option<OutputInfo>>, devices: Mutex<Vec<DeviceInfo>>, norm: Mutex<Normalization> }
 
 /// Handle to the audio engine. All calls return immediately.
+/// The decoded audio around the moment being heard, including what comes next, for another thread to follow.
+#[cfg(target_os = "macos")]
+#[derive(Clone)]
+pub struct Feed(Arc<Common>);
+#[cfg(target_os = "macos")]
+impl Feed {
+    /// Sample rate, the frame being heard, and whether anything is playing.
+    pub fn heard(&self) -> (u32, u64, bool) { let (r, f) = self.0.audible(); (r, f, *self.0.state.lock() == PlayState::Playing) }
+    /// The end of what is decoded.
+    pub fn ready(&self) -> u64 { self.0.sh.ring.written() }
+    /// Interleaved stereo ending at `end`.
+    pub fn read(&self, end: u64, out: &mut [f32]) { self.0.sh.ring.peek(end, out); }
+}
+
 pub struct Engine { tx: Sender<Cmd>, pub events: Receiver<Event>, c: Arc<Common>, join: Option<JoinHandle<()>> }
 
 impl Engine {
@@ -93,6 +107,8 @@ impl Engine {
     }
     /// The interleaved stereo frames that end at what is being heard right now.
     pub fn scope(&self, out: &mut [f32]) { let (_, f) = self.c.audible(); self.c.sh.ring.peek(f, out); }
+    #[cfg(target_os = "macos")]
+    pub fn feed(&self) -> Feed { Feed(self.c.clone()) }
     pub fn status(&self) -> Status {
         let (_, frame) = self.c.audible();
         let m = self.c.markers.lock().iter().rev().find(|x| x.start <= frame).cloned();

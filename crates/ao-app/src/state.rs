@@ -50,6 +50,8 @@ pub struct Settings {
     pub keys: BTreeMap<String, String>,
     // Mini player and connections
     pub mini_at: Option<(f64, f64)>, pub mini_auto: bool, pub notch: bool, pub mini_vis: bool, pub remote: bool, pub repo: String, pub check_updates: bool, pub presence: ao_net::discord::Presence,
+    #[cfg(target_os = "macos")]
+    pub haptics: crate::haptics::Feel,
     /// Downloads from the listener's own server: where to, and the largest single file in MB (0 for any).
     pub dl_dir: Option<PathBuf>, pub dl_max: u32,
 }
@@ -60,7 +62,7 @@ impl Default for Settings {
             preamp: 0.0, my_presets: vec![], headphones: false, upmix: 0, direct: true, speakers: 0, room_size: 0.35, distance: 2.0, front: 30.0, lfe: 0.0, no_sub: false, head: 1, sofa: None, lag: 0, lag_auto: true, fade_ms: 120, gain_offset: 0.0,
             scene: 0, backdrop: true, focus: 0, sens: 1.0, accent_from: 0, accent: [0.78, 0.94, 0.29], cover_mode: 0, ui_scale: 1.0, header_tint: false, layout: 0, surface: 0, lyric_style: 0, lyric_size: 1.0, ruby: true, translate: true,
             home: vec![], sort: [0, 0], desc: [false; 2], charts: true, country: "us".into(), auto_lyrics: true, auto_art: false, keys: BTreeMap::new(),
-            mini_at: None, mini_auto: false, notch: false, mini_vis: true, remote: false, repo: option_env!("AO_REPO").unwrap_or("").into(), check_updates: true, presence: Default::default(), dl_dir: None, dl_max: 2000 }
+            mini_at: None, mini_auto: false, notch: false, mini_vis: true, remote: false, repo: option_env!("AO_REPO").unwrap_or("").into(), check_updates: true, presence: Default::default(), #[cfg(target_os = "macos")] haptics: Default::default(), dl_dir: None, dl_max: 2000 }
     }
 }
 impl Settings {

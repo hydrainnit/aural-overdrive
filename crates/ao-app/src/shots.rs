@@ -112,6 +112,8 @@ pub fn run(dir: &str, only: Option<&str>) {
     st.set.skin = "daylight".into(); st.go(View::Sound); go("13-daylight-sound", &mut st, 1.2, size, away);
     st.open = true; go("13-daylight-now", &mut st, 1.4, size, away); st.open = false;
     st.set.skin = "nightshift".into();
+    #[cfg(target_os = "macos")]
+    { st.go(View::Settings); st.more.set_tab = 1; st.set.haptics.on = true; for (n, w) in [("wide", 1320.0), ("small", 960.0), ("slim", 700.0)] { go(&format!("33-haptics-{n}"), &mut st, 0.8, (w, 900.0), away); } st.set.haptics.on = false; }
     // A whole trip with a music server: connect, read, download, then play with the server gone.
     if let Ok(url) = std::env::var("AO_SERVER") {
         st.set.folders = std::env::var("AO_SERVER_FOLDER").into_iter().map(Into::into).collect();

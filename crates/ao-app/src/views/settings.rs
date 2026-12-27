@@ -128,6 +128,50 @@ fn look(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     y - y0
 }
 
+/// Beats on the trackpad.
+#[cfg(target_os = "macos")]
+fn haptics(ui: &mut Ui, st: &mut State, r: Rect, y: f32) -> f32 {
+    use std::sync::atomic::Ordering::Relaxed;
+    let s = ui.skin;
+    let was = st.set.haptics;
+    let mut f = was;
+    let (x, w) = (r.x + 22.0, r.w - 44.0);
+    let slim = w < 620.0;
+    let c = rect(r.x, y, r.w, if !f.on { 98.0 } else if slim { 362.0 } else { 262.0 });
+    panel(ui, c);
+    if switch(ui, "hap", rect(x, c.y + 20.0, w, 50.0), "Feel the beat", "Taps the trackpad in time with the music. Rest a finger on it to feel them.", f.on).0 { f.on = !f.on; }
+    if was.on {
+        let col = if slim { w } else { (w - 28.0) / 2.0 };
+        let (bx, by) = if slim { (x, c.y + 176.0) } else { (x + col + 28.0, c.y + 90.0) };
+        ui.text(x, c.y + 90.0, "What you feel", HEAD, s.ink);
+        if let (Some(i), _) = ui.segments(id("hap-b", 0), x, c.y + 114.0, &["Bass", "Mids", "Treble", "Everything"], f.band.min(3) as usize) { f.band = i as u8; }
+        ui.text(bx, by, "Strength", HEAD, s.ink);
+        let (hit, sw) = ui.segments(id("hap-p", 0), bx, by + 24.0, &["Light", "Medium", "Strong"], f.power.min(2) as usize);
+        if let Some(i) = hit { f.power = i as u8; }
+        let ready = st.more.haptics.as_ref().is_some_and(|h| h.ready.load(Relaxed));
+        if ui.chip(id("hap-t", 0), bx + sw + 10.0, by + 27.0, "Try it", false).0 { if let Some(h) = &st.more.haptics { h.try_it(); } }
+        let dy = if slim { c.y + 254.0 } else { c.y + 176.0 };
+        let dw = (w - 28.0) / 2.0;
+        if let Some(v) = dial(ui, "hap-s", rect(x, dy, dw, 40.0), "How many beats", if f.sens < 0.3 { "Big ones" } else if f.sens > 0.7 { "All of them" } else { "Balanced" }, f.sens) { f.sens = (v * 20.0).round() / 20.0; }
+        let at = if f.shift == 0 { "With the sound".to_string() } else { format!("{} ms {}", f.shift.abs(), if f.shift < 0 { "earlier" } else { "later" }) };
+        if let Some(v) = dial(ui, "hap-m", rect(x + dw + 28.0, dy, dw, 40.0), "Timing", &at, (f.shift + 100) as f32 / 200.0) { f.shift = ((v * 40.0).round() as i32 - 20) * 5; }
+        // Each light answers one real tap.
+        let ly = dy + 62.0;
+        if ready {
+            let h = st.more.haptics.as_ref().map(|h| [0, 1, 2].map(|i| h.taps[i].load(Relaxed))).unwrap_or_default();
+            let mut lx = x;
+            for (i, l) in ["Bass", "Mids", "Treble"].iter().enumerate() {
+                if f.band != 3 && f.band as usize != i { continue; }
+                let g = 1.0 - ui.anim_from(id("hap-l", (i as u64) << 32 | h[i] as u64), if h[i] == 0 { 1.0 } else { 0.0 }, 1.0, NAV).clamp(0.0, 1.0);
+                ui.fill(rect(lx + 1.0 - 2.0 * g, ly + 3.0 - 2.0 * g, 8.0 + 4.0 * g, 8.0 + 4.0 * g), 6.0, mix(a(s.ink, 0.2), s.accent, g));
+                lx += 18.0 + ui.text(lx + 18.0, ly, l, style(Face::Text, 11.5), s.ink3) + 16.0;
+            }
+        } else { ui.text_in(x, ly, w, "No trackpad here can tap. It needs a MacBook with a Force Touch trackpad, or a Magic Trackpad.", style(Face::Text, 11.5), s.ink3); }
+    }
+    if f != was { st.set.haptics = f; st.link_haptics(); st.save_soon(); }
+    c.h + 20.0
+}
+
 fn react(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
     let s = ui.skin;
     let mut y = y0;
@@ -139,6 +183,8 @@ fn react(ui: &mut Ui, st: &mut State, r: Rect, y0: f32) -> f32 {
         if let Some(v) = dial(ui, "room", rect(c.x + 22.0, c.y + 172.0, c.w - 44.0, 40.0), "Artwork light", &format!("{:.0} %", st.set.room / 1.4 * 100.0), st.set.room / 1.4) { st.set.room = v * 1.4; st.save_soon(); }
     }
     y += c.h + 20.0;
+    #[cfg(target_os = "macos")]
+    { y += haptics(ui, st, r, y); }
     let half = pair(r, y, 1.0, 1.0).0.w;
     let names: Vec<&str> = lyrics::ORDER.iter().map(|i| lyrics::STYLES[*i].0).collect();
     let oy = chips_h(ui, half - 44.0, &names) - 36.0;

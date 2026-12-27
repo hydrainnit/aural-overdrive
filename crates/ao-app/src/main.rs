@@ -4,6 +4,8 @@ mod gfx;
 mod listen;
 mod more;
 mod player;
+#[cfg(target_os = "macos")]
+mod haptics;
 mod shots;
 mod state;
 mod ui;

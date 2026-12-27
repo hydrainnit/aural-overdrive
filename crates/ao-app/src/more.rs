@@ -53,7 +53,7 @@ pub struct More {
     pub hist: Vec<Play>, stats: Option<((usize, usize, u64), std::rc::Rc<Stats>)>, pub mixes: Option<(u64, std::rc::Rc<Vec<Mix>>)>, pub range: usize,
     pub charts: Vec<ChartRow>, pub charts_at: Option<Instant>, pub covers: Option<Arc<Job2>>, fresh: Vec<(TrackId, u64, u64, u64)>, fresh_at: Instant, pub measure: Option<Arc<Job2>>, album_gain: std::cell::RefCell<HashMap<u64, Option<f64>>>,
     pub accounts: Accounts, waiting: Waiting, sending: bool, pub last_token: Option<String>, pub note_scrobble: String, pub discord: Option<crossbeam_channel::Sender<discord::Msg>>, pub note_discord: String, told: (Option<TrackId>, bool, i64, String),
-    pub servers: Vec<Server>, pub form: Server, pub pass: String, pub note_server: String, pub busy_server: bool, pub down: download::Queue, /** the listener has not been told how the downloads went */ dl_open: bool, /** server tracks with a copy here */ pub here: HashSet<TrackId>,
+    pub servers: Vec<Server>, pub form: Server, pub pass: String, pub note_server: String, pub busy_server: bool, #[cfg(target_os = "macos")] pub haptics: Option<crate::haptics::Haptics>, pub down: download::Queue, /** the listener has not been told how the downloads went */ dl_open: bool, /** server tracks with a copy here */ pub here: HashSet<TrackId>,
     pub remote: Option<remote::Remote>, pub qr: Vec<Vec<bool>>, pub release: Option<Release>, pub note_update: String, pub update_at: Option<f32>, pub update_file: Option<PathBuf>, pub quit: bool,
     pub edit_home: bool, pub mini_at: crate::ui::Rect, pub who: bool, pub name: String, pub catch_key: Option<String>, pub set_tab: usize, pub sound_tab: usize, pub find: String, pub ab: Option<bool>, pub taps: Vec<f64>, pub round: bool, pub head_busy: Option<usize>, pub group_sort: usize, quiet_at: Option<Instant>, pub vol_at: f32, pub scale_drag: Option<f32>, pub vol_seen: f32, pub card: Option<(crate::ui::Rect, f32)>, raw_pal: Option<(u64, u8, art::Palette)>, pub maps: Vec<(u64, std::rc::Rc<crate::views::Map>)>, pub waves_at: usize, pub mini: bool, pub info: bool,
 }
@@ -62,7 +62,7 @@ impl More {
         let name = profiles.me().name.clone();
         More { profiles, mini_at: Default::default(), shots: std::env::args().any(|a| a == "--shots"), probe: None, sleep: None, heard: 0.0, ticked: Instant::now(), second: Instant::now(), lyric_retry: None, hist: history::load(), stats: None, mixes: None, range: 0, charts: vec![], charts_at: None, covers: None, fresh: vec![], fresh_at: Instant::now(), measure: None, album_gain: Default::default(),
             accounts: store::load("accounts.json"), waiting: store::load("scrobbles.json"), sending: false, last_token: None, note_scrobble: String::new(), discord: None, note_discord: "Off".into(), told: (None, false, -1, String::new()),
-            servers: vec![], form: Server::default(), pass: String::new(), note_server: String::new(), busy_server: false, down: download::Queue::new(download::Rules { folder: store::music_dir(), limit: 0 }), dl_open: false, here: HashSet::new(), remote: None, qr: vec![], release: None, note_update: String::new(), update_at: None, update_file: None, quit: false,
+            servers: vec![], form: Server::default(), pass: String::new(), note_server: String::new(), busy_server: false, #[cfg(target_os = "macos")] haptics: None, down: download::Queue::new(download::Rules { folder: store::music_dir(), limit: 0 }), dl_open: false, here: HashSet::new(), remote: None, qr: vec![], release: None, note_update: String::new(), update_at: None, update_file: None, quit: false,
             edit_home: false, who: false, name, catch_key: None, set_tab: 0, sound_tab: 0, find: String::new(), ab: None, taps: vec![], round: false, head_busy: None, group_sort: 0, quiet_at: None, vol_at: -9.0, scale_drag: None, vol_seen: -1.0, card: None, raw_pal: None, maps: vec![], waves_at: 0, mini: false, info: false }
     }
     pub fn busy(&self) -> bool { self.sleep.is_some() || self.covers.is_some() || self.measure.is_some() || self.busy_server || self.down.busy() || self.probe.is_some() || self.update_at.is_some() || !self.fresh.is_empty() }
@@ -118,6 +118,8 @@ impl State {
         self.probe_end(false); self.heard_done(); self.engine.pause();
         for j in [&self.more.covers, &self.more.measure].into_iter().flatten() { j.stop.store(true, Relaxed); }
         if let Some(d) = &self.more.discord { let _ = d.send(discord::Msg::Set(Default::default(), None)); }
+        #[cfg(target_os = "macos")]
+        { self.more.haptics = None; }
         self.more.remote = None; self.more.down.stop();
         self.save();
     }
@@ -331,8 +333,17 @@ impl State {
         self.dl_rules(); self.dl_mark();
         let d = self.dl_dir(); std::thread::spawn(move || download::sweep(&d));
         self.link_discord(); self.link_remote(); self.scrobble_send();
+        #[cfg(target_os = "macos")]
+        self.link_haptics();
         if self.set.charts { self.load_charts(); }
         if self.set.check_updates && !self.set.repo.is_empty() { self.check_update(false); }
+    }
+    /// Start, stop or adjust the trackpad taps to match the settings.
+    #[cfg(target_os = "macos")]
+    pub fn link_haptics(&mut self) {
+        let f = self.set.haptics;
+        if !f.on || self.more.shots { self.more.haptics = None; return; }
+        match &self.more.haptics { Some(h) => h.set(f), None => self.more.haptics = Some(crate::haptics::Haptics::start(self.engine.feed(), f)) }
     }
     pub fn link_discord(&mut self) { if std::env::var_os("AO_FUZZ").is_some() { return; }
         if self.set.presence.on && self.more.discord.is_none() { let (tx, w) = (self.done_tx.clone(), self.wake.clone()); self.more.discord = Some(discord::start(move |s| { let _ = tx.send(Done::Net(Net::Discord(s))); w(); })); }
