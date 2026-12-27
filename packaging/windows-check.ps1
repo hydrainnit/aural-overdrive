@@ -7,6 +7,9 @@ function Say($t) { Write-Output "== $t" }
 function Need($ok, $t) { if (-not $ok) { throw "FAILED: $t" }; Write-Output "ok  $t" }
 # The program has no console, so its words are read from a file.
 function Ask($exe, $words) { $o = New-TemporaryFile; $e = New-TemporaryFile; $p = Start-Process $exe $words -Wait -PassThru -NoNewWindow -RedirectStandardOutput $o -RedirectStandardError $e; return @($p.ExitCode, ((Get-Content $o -Raw) + (Get-Content $e -Raw)).Trim()) }
+function Shot($n) { if (-not $Shots) { return }; Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($m).CopyFromScreen(0, 0, 0, 0, $m.Size); $m.Save("$Shots\$n.png") }
+# Presses keys in whichever window is in front.
+function Press($k) { Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep 2 }
 $version = [regex]::Match((Get-Content Cargo.toml -Raw), '(?m)^version = "(.+?)"').Groups[1].Value
 $setup = Get-Item "dist\*-setup.exe"; $zip = Get-Item "dist\*-portable.zip"
 $app = "$env:LOCALAPPDATA\Programs\Aural Overdrive"; $exe = "$app\Aural Overdrive.exe"
@@ -20,6 +23,11 @@ Copy-Item $setup, $zip $web
 $server = Start-Process python "-m http.server $port --bind 127.0.0.1 --directory `"$web`"" -PassThru -WindowStyle Hidden
 Start-Sleep 2; $env:AO_UPDATES = "http://127.0.0.1:$port"
 try {
+    if ($Shots) {
+        Say "Pictures of the installer"
+        Start-Process $setup; Start-Sleep 6; Shot "setup-1"; Press "{ENTER}"; Shot "setup-2"; Press "{ENTER}"; Shot "setup-3"; Press "{ENTER}"; Start-Sleep 8; Shot "setup-4"
+        Get-Process | Where-Object { $_.ProcessName -like "*-setup*" -or $_.Path -eq $exe } | Stop-Process -Force; Start-Sleep 2
+    }
     Say "Installer"
     $p = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
     Need ($p.ExitCode -eq 0) "installs"
@@ -34,7 +42,7 @@ try {
     $p = Start-Process $exe -PassThru; Start-Sleep 12; $p.Refresh()
     Write-Output "    running: $(-not $p.HasExited), window: '$($p.MainWindowTitle)', memory: $([int]($p.WorkingSet64 / 1MB)) MB"
     Need (-not $p.HasExited) "stays open"
-    if ($Shots) { Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($m).CopyFromScreen(0, 0, 0, 0, $m.Size); $m.Save("$Shots\window.png") }
+    Shot "window"
     $q = Start-Process $exe -PassThru; Start-Sleep 5; $q.Refresh(); Need $q.HasExited "a second start gives way to the first"
     $null = $p.CloseMainWindow(); if (-not $p.WaitForExit(10000)) { Stop-Process $p; Need $false "closes when asked" }; Need $true "closes when asked"
 
@@ -55,6 +63,7 @@ try {
     $r | ForEach-Object { $null = $_.CloseMainWindow(); $null = $_.WaitForExit(10000) }
 
     Say "Uninstaller"
+    if ($Shots) { Start-Process "$app\unins000.exe"; Start-Sleep 5; Shot "uninstall"; Get-Process | Where-Object { $_.ProcessName -like "_iu*" -or $_.ProcessName -like "unins*" } | Stop-Process -Force; Start-Sleep 2 }
     $p = Start-Process "$app\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru; Start-Sleep 3
     Need (-not (Test-Path $exe)) "removes the program"
     Need (-not (Test-Path $key)) "leaves the list of installed apps"
