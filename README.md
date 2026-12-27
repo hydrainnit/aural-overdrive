@@ -2,7 +2,7 @@
 
 <p align="center">
 <b>A hi-fi music player for Windows and Mac.</b><br>
-It plays your own files without touching them, shows you exactly what reached your DAC,<br>
+It plays your own files as they are, shows you exactly what reached your DAC,<br>
 and lights the room with the artwork.
 </p>
 
@@ -82,6 +82,8 @@ never leaves your own network.
 - **Gapless, always.** FLAC, ALAC, WAV, AIFF, MP3, AAC, Ogg Vorbis and DSD (`.dsf`). FFmpeg helps with the rest if you have it.
 - **A small player** that floats over your work, or lives in the notch on Macs that have one.
 - **Feel the beat.** On a Mac with a Force Touch trackpad, the bass taps your fingertips in time.
+- **Missing sleeves, found.** Turn it on and AO finds the artwork your files lack and saves it in them, once it has checked that
+  the sound is identical.
 - **Yours alone.** Your listening history stays on your computer. Last.fm and ListenBrainz only if you connect them.
 
 ## Get it

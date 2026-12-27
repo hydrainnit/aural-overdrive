@@ -31,7 +31,7 @@ impl Profiles {
 pub enum Sleep { At(Instant, u32), Track }
 /// What a list of choices was opened for.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Pick { Sort(usize), BandKind(usize), BandCh(usize), Country, Sleep, Export(u64), Server(usize) }
+pub enum Pick { Sort(usize), BandKind(usize), BandCh(usize), Country, Sleep }
 #[derive(Clone, Debug, Default)]
 pub struct ChartRow { pub title: String, pub artist: String, pub art: u64, pub url: String, pub hit: Option<TrackId> }
 pub struct Mix { pub name: String, pub why: String, pub ids: Vec<TrackId> }
@@ -40,9 +40,9 @@ pub struct Job2 { pub done: AtomicUsize, pub total: AtomicUsize, pub good: Atomi
 pub struct Probe { pub back: Option<(TrackSpec, f64, bool)>, pub now: Now, pub what: i32 }
 
 pub enum Net {
-    Charts(Vec<ChartRow>), Cover { id: TrackId, art: u64, size: u64, mtime: u64, note: Option<String> }, CoversDone(usize, usize, Option<String>), Measured, Discord(String), Remote(remote::Cmd),
+    Charts(Vec<ChartRow>), Cover { id: TrackId, art: u64, size: u64, mtime: u64, note: Option<String> }, CoversDone(usize), Measured, Discord(String), Remote(remote::Cmd),
     Server(Result<Server, String>), Synced(String, Result<Vec<Track>, String>), Release(Result<Option<Release>, String>, bool), Got(Result<PathBuf, String>), Head(Result<PathBuf, String>), Sent(Vec<Heard>, Vec<Heard>, Option<String>),
-    LastToken(Result<(String, String), String>), LastSession(Result<(String, String), String>), LbUser(Result<String, String>), Lists(Vec<(String, Result<Vec<lists::Entry>, String>)>), Restore(PathBuf), Backup(PathBuf), Avatar(u64), SaveList(u64, PathBuf), SaveEq(PathBuf), OpenUrl(String), Saved, Place(PathBuf),
+    LastToken(Result<(String, String), String>), LastSession(Result<(String, String), String>), LbUser(Result<String, String>), Lists(Vec<(String, Result<Vec<lists::Entry>, String>)>), Restore(PathBuf), Backup(PathBuf), Avatar(u64), SaveList(u64, PathBuf), SaveEq(PathBuf), Saved, Place(PathBuf),
 }
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -55,7 +55,7 @@ pub struct More {
     pub accounts: Accounts, waiting: Waiting, sending: bool, pub last_token: Option<String>, pub note_scrobble: String, pub discord: Option<crossbeam_channel::Sender<discord::Msg>>, pub note_discord: String, told: (Option<TrackId>, bool, i64, String),
     pub servers: Vec<Server>, pub form: Server, pub pass: String, pub note_server: String, pub busy_server: bool, #[cfg(target_os = "macos")] pub haptics: Option<crate::haptics::Haptics>, pub down: download::Queue, /** the listener has not been told how the downloads went */ dl_open: bool, /** server tracks with a copy here */ pub here: HashSet<TrackId>,
     pub remote: Option<remote::Remote>, pub qr: Vec<Vec<bool>>, pub release: Option<Release>, pub note_update: String, pub update_at: Option<f32>, /** thousandths of the download that have arrived */ pub update_far: std::sync::Arc<std::sync::atomic::AtomicU32>, pub update_file: Option<PathBuf>, pub quit: bool,
-    pub edit_home: bool, pub mini_at: crate::ui::Rect, pub who: bool, pub name: String, pub catch_key: Option<String>, pub set_tab: usize, pub sound_tab: usize, pub find: String, pub ab: Option<bool>, pub taps: Vec<f64>, pub round: bool, pub head_busy: Option<usize>, pub group_sort: usize, quiet_at: Option<Instant>, pub vol_at: f32, pub scale_drag: Option<f32>, pub vol_seen: f32, pub card: Option<(crate::ui::Rect, f32)>, raw_pal: Option<(u64, u8, art::Palette)>, pub maps: Vec<(u64, std::rc::Rc<crate::views::Map>)>, pub waves_at: usize, pub mini: bool, pub info: bool,
+    pub edit_home: bool, pub mini_at: crate::ui::Rect, pub who: bool, pub name: String, pub catch_key: Option<String>, pub set_tab: usize, pub sound_tab: usize, pub find: String, pub ab: Option<bool>, pub taps: Vec<f64>, pub round: bool, pub head_busy: Option<usize>, quiet_at: Option<Instant>, pub vol_at: f32, pub scale_drag: Option<f32>, pub vol_seen: f32, pub card: Option<(crate::ui::Rect, f32)>, raw_pal: Option<(u64, u8, art::Palette)>, pub maps: Vec<(u64, std::rc::Rc<crate::views::Map>)>, pub mini: bool,
 }
 impl More {
     pub fn new(profiles: Profiles) -> Self {
@@ -63,7 +63,7 @@ impl More {
         More { profiles, mini_at: Default::default(), shots: std::env::args().any(|a| a == "--shots"), probe: None, sleep: None, heard: 0.0, ticked: Instant::now(), second: Instant::now(), lyric_retry: None, hist: history::load(), stats: None, mixes: None, range: 0, charts: vec![], charts_at: None, covers: None, fresh: vec![], fresh_at: Instant::now(), measure: None, album_gain: Default::default(),
             accounts: store::load("accounts.json"), waiting: store::load("scrobbles.json"), sending: false, last_token: None, note_scrobble: String::new(), discord: None, note_discord: "Off".into(), told: (None, false, -1, String::new()),
             servers: vec![], form: Server::default(), pass: String::new(), note_server: String::new(), busy_server: false, #[cfg(target_os = "macos")] haptics: None, down: download::Queue::new(download::Rules { folder: store::music_dir(), limit: 0 }), dl_open: false, here: HashSet::new(), remote: None, qr: vec![], release: None, note_update: String::new(), update_at: None, update_far: Default::default(), update_file: None, quit: false,
-            edit_home: false, who: false, name, catch_key: None, set_tab: 0, sound_tab: 0, find: String::new(), ab: None, taps: vec![], round: false, head_busy: None, group_sort: 0, quiet_at: None, vol_at: -9.0, scale_drag: None, vol_seen: -1.0, card: None, raw_pal: None, maps: vec![], waves_at: 0, mini: false, info: false }
+            edit_home: false, who: false, name, catch_key: None, set_tab: 0, sound_tab: 0, find: String::new(), ab: None, taps: vec![], round: false, head_busy: None, quiet_at: None, vol_at: -9.0, scale_drag: None, vol_seen: -1.0, card: None, raw_pal: None, maps: vec![], mini: false }
     }
     pub fn busy(&self) -> bool { self.sleep.is_some() || self.covers.is_some() || self.measure.is_some() || self.busy_server || self.down.busy() || self.probe.is_some() || self.update_at.is_some() || !self.fresh.is_empty() }
 }
@@ -268,17 +268,17 @@ impl State {
         let (tx, wake, dir) = (self.done_tx.clone(), self.wake.clone(), store::data_dir());
         std::thread::spawn(move || {
             let mut had: HashMap<(String, String), Option<Vec<u8>>> = HashMap::new();
-            let (mut good, mut bad, mut why) = (0, 0, None);
+            let mut good = 0;
             for t in todo {
                 if j.stop.load(Relaxed) { return; }
                 let k = (norm(&t.artist), norm(&t.album));
                 let found = match had.get(&k) { Some(f) => f.clone(), None => match covers::find(&t) {
                     Ok(f) => { had.insert(k, f.clone()); std::thread::sleep(Duration::from_millis(3200)); f }
                     // Offline or refused: stop quietly and try again another time.
-                    Err(e) => { why = Some(e); break; }
+                    Err(_) => break,
                 } };
                 match found {
-                    None => { miss.insert(t.id, now); store::save_to(&dir.join("art-misses.json"), &miss); bad += 1; }
+                    None => { miss.insert(t.id, now); store::save_to(&dir.join("art-misses.json"), &miss); }
                     Some(b) => {
                         let note = covers::embed(&t.path, &b).err();
                         let a = art::store(&b);
@@ -289,7 +289,7 @@ impl State {
                 }
                 j.done.fetch_add(1, Relaxed); j.good.store(good, Relaxed); wake();
             }
-            let _ = tx.send(Done::Net(Net::CoversDone(good, bad, why))); wake();
+            let _ = tx.send(Done::Net(Net::CoversDone(good))); wake();
         });
     }
     fn covers_in(&mut self) {
@@ -493,7 +493,7 @@ impl State {
         match n {
             Net::Charts(c) => if !c.is_empty() { self.more.charts = c; self.match_charts(); },
             Net::Cover { id, art, size, mtime, note } => { if self.more.fresh.is_empty() { self.more.fresh_at = Instant::now(); } self.more.fresh.push((id, art, size, mtime)); if let Some(e) = note { let t = self.lib.get(id).map(|t| t.title.clone()).unwrap_or_default(); self.toast(format!("Showing a cover for {t}, but not saved in the file. {e}."), true); } }
-            Net::CoversDone(good, _, why) => { self.more.covers = None; if good > 0 { self.toast(format!("Added artwork to {good} {}", if good == 1 { "track" } else { "tracks" }), false); } else if let Some(e) = why { let _ = e; } }
+            Net::CoversDone(good) => { self.more.covers = None; if good > 0 { self.toast(format!("Added artwork to {good} {}", if good == 1 { "track" } else { "tracks" }), false); } }
             Net::Measured => { self.more.measure = None; self.more.album_gain.borrow_mut().clear(); self.more.mixes = None; self.send_next(); self.toast("Loudness measured for the whole library", false); }
             Net::Discord(s) => self.more.note_discord = s,
             Net::Remote(c) => { use remote::Cmd::*; match c { Toggle => self.toggle(), Next => self.next(), Prev => self.prev(), Seek(s) => self.engine.seek(s), Volume(v) => self.volume(v), Shuffle => self.set_shuffle(), Repeat => self.cycle_repeat(), Jump(i) => self.jump(i), Open(t, at, mix) => if mix { self.shuffle_all(&t); } else { self.play(&t, at); }, Like => if let Some(i) = self.now { self.like(i); }, Play(i) => if self.lib.get(i).is_some() { self.play(&[i], 0); }, PlayNext(i) => if self.lib.get(i).is_some() { self.queue.play_next(i); self.send_next(); } } self.tell_remote(); }
@@ -523,7 +523,6 @@ impl State {
             Net::Avatar(k) => if k != 0 { let m = self.more.profiles.me_mut(); m.kind = 2; m.image = k; self.more.profiles.save(); } else { self.toast("That picture could not be read", true); },
             Net::SaveList(id, p) => if let Some(l) = self.user.playlists.iter().find(|l| l.id == id).cloned() { let t: Vec<&Track> = l.tracks.iter().filter_map(|i| self.lib.get(*i)).collect(); match lists::write(&p, &l.name, &t) { Ok(()) => self.toast(format!("Saved {}", l.name), false), Err(e) => self.toast(e, true) } },
             Net::SaveEq(p) => { let t = ao_dsp::eq::export_autoeq(self.set.dsp().preamp_db, &self.set.eq_bands()); match std::fs::write(p, t) { Ok(()) => self.toast("Equalizer saved", false), Err(e) => self.toast(e.to_string(), true) } }
-            Net::OpenUrl(u) => open_url(&u),
         }
     }
 
@@ -534,7 +533,6 @@ impl State {
             Pick::BandCh(b) => if let Some(b) = self.set.bands.get_mut(b) { b.ch = i as u8; self.set.eq_name = "Custom".into(); self.dsp_changed(); },
             Pick::Country => { self.set.country = COUNTRIES[i].0.into(); self.more.charts_at = None; self.more.charts.clear(); self.load_charts(); }
             Pick::Sleep => self.set_sleep(i),
-            Pick::Export(_) | Pick::Server(_) => {}
         }
         self.save_soon();
     }

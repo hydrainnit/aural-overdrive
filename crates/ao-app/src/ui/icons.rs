@@ -1,7 +1,7 @@
 //! Line icons drawn for AO on a 24 px grid: 1.7 px strokes, round caps, slightly open shapes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(usize)]
-pub enum Icon { Listen, Library, Search, Scope, Sound, Gear, Play, Pause, Next, Prev, Shuffle, Repeat, RepeatOne, Heart, HeartOn, Queue, Volume, Mute, Lyrics, Close, Plus, Back, Folder, Expand, Min, Max, Dots, Check, Disc, Trash, Logo, Word, Stats, Moon, Star, StarOn, Mini, Refresh, Sort, Map, Blank, Info, Phone, Link, Key, Person, Save, Up, Down }
+pub enum Icon { Listen, Library, Search, Scope, Sound, Gear, Play, Pause, Next, Prev, Shuffle, Repeat, RepeatOne, Heart, HeartOn, Queue, Volume, Mute, Lyrics, Close, Plus, Back, Folder, Expand, Min, Max, Dots, Check, Disc, Trash, Logo, Word, Stats, Moon, Star, StarOn, Mini, Refresh, Sort, Blank, Link, Person, Save, Up, Down }
 
 pub fn svg(i: Icon) -> (String, bool) {
     use Icon::*;
@@ -44,14 +44,10 @@ pub fn svg(i: Icon) -> (String, bool) {
         Mini => "<rect x='3.500' y='5' width='17' height='14' rx='2.500'/><rect x='11.500' y='11.500' width='6.500' height='4.500' rx='1.300' fill='#fff'/>",
         Refresh => "<path d='M19.500 12a7.500 7.500 0 1 1-2.200-5.300L19.500 9'/><path d='M19.500 4.500V9H15'/>",
         Sort => "<path d='M7 5v14M4 16l3 3 3-3M13 7h7M13 12h5M13 17h3'/>",
-        Map => "<circle cx='6' cy='7' r='2.300'/><circle cx='17.500' cy='6' r='1.700'/><circle cx='13' cy='17' r='2.800'/><path d='M8.300 7 15.800 6.200M7.200 9l4.400 5.700M16.700 7.600l-2.600 6.800'/>",
         Blank => "",
         Up => "<path d='m6 14.500 6-6 6 6'/>",
         Down => "<path d='m6 9.500 6 6 6-6'/>",
-        Info => "<circle cx='12' cy='12' r='8.500'/><path d='M12 11v5.200M12 7.800v.1'/>",
-        Phone => "<rect x='7' y='3.500' width='10' height='17' rx='2.300'/><path d='M11 17.500h2'/>",
         Link => "<path d='M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1'/>",
-        Key => "<rect x='3' y='6.500' width='18' height='11' rx='2.200'/><path d='M7 10.500v.1M10.500 10.500v.1M14 10.500v.1M17.300 10.500v.1M8.500 14h7'/>",
         Person => "<circle cx='12' cy='8.500' r='3.700'/><path d='M4.800 19.500c1-3.600 3.700-5.300 7.200-5.300s6.200 1.700 7.200 5.300'/>",
         Save => "<path d='M12 4v11M7.500 10.800 12 15.300l4.500-4.500M5 19.500h14'/>",
         Trash => "<path d='M5 7h14M9.500 7V4.800h5V7M7 7l.8 12.500h8.400L17 7M10.300 10.500v5.500M13.700 10.500v5.500'/>",
