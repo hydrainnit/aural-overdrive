@@ -142,6 +142,11 @@ impl ApplicationHandler<Msg> for App {
         // Windows can only be made from inside the event loop, so requests wait for this moment.
         match l.ask_mini.take() { Some(true) if l.mini.is_none() => l.mini_open(el), Some(false) => l.mini_close(), _ => {} }
         if l.st.more.quit { el.exit(); return; }
+        // Windows never asks a hidden window to draw, and AO's windows stay hidden until they have something to show.
+        if cfg!(windows) {
+            if !l.shown && !l.hidden && l.frame() { el.exit(); return; }
+            if l.mini.as_ref().is_some_and(|m| !m.shown) { l.mini_frame(); }
+        }
         let mut soon = None;
         if let Some(m) = &l.mini {
             let gap = Duration::from_millis(if m.ctx.moving { 12 } else if l.st.playing() { 33 } else { 250 });

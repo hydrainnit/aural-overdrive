@@ -42,9 +42,12 @@ try {
     $p = Start-Process $exe -PassThru; Start-Sleep 12; $p.Refresh()
     Write-Output "    running: $(-not $p.HasExited), window: '$($p.MainWindowTitle)', memory: $([int]($p.WorkingSet64 / 1MB)) MB"
     Need (-not $p.HasExited) "stays open"
+    Need ($p.MainWindowTitle -eq "Aural Overdrive") "shows its window"
     Shot "window"
     $q = Start-Process $exe -PassThru; Start-Sleep 5; $q.Refresh(); Need $q.HasExited "a second start gives way to the first"
     $null = $p.CloseMainWindow(); if (-not $p.WaitForExit(10000)) { Stop-Process $p; Need $false "closes when asked" }; Need $true "closes when asked"
+
+    $p = Start-Process $exe "--mini" -PassThru; Start-Sleep 8; Shot "mini"; $p.Refresh(); Write-Output "    small player: window '$($p.MainWindowTitle)'"; Stop-Process $p -Force; Start-Sleep 1
 
     Say "Update"
     Set-Content "$app\Licences.html" "old"
