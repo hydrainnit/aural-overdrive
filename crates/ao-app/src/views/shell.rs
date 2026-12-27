@@ -244,10 +244,10 @@ fn deck(ui: &mut Ui, st: &mut State, dy: f32, cmd: &mut Vec<WinCmd>) {
     if live { dock(ui, st, rect(r.x, r.y, r.w, 80.0), cmd); let c = a(ui.skin.ink, 0.08); ui.fill(rect(r.x + 18.0, r.y + 80.0, r.w - 36.0, 1.0), 0.0, c); }
     let cy = r.b() - if live { 27.0 } else { 29.0 };
     logo(ui, st, r.x + 34.0, cy, 32.0);
-    let tw = ui.anim(id("deck-w", 0), 600.0, NAV);
-    let x = r.cx() - tw / 2.0;
+    let k = id("deck-w", 0);
+    let x = r.cx() - match ui.anim_now(k) { v if v > 0.0 => v, _ => 600.0 } / 2.0;
     let used = tabs(ui, st, x, cy, r.w - 160.0, true);
-    if (used - tw).abs() > 0.5 { ui.anim(id("deck-w", 0), used, SNAP); }
+    ui.anim_from(k, used, used, SNAP);
     me(ui, st, r.r() - 34.0, cy, 34.0);
 }
 
@@ -311,18 +311,28 @@ fn studio(ui: &mut Ui, st: &mut State, dx: f32, cmd: &mut Vec<WinCmd>) {
 }
 
 /// One small capsule that opens into navigation when you reach for it.
+/// A pill that opens to hold everything. One spring drives it: the pointer is tested against the width it already has.
 fn quiet(ui: &mut Ui, st: &mut State, dy: f32, cmd: &mut Vec<WinCmd>) {
     let s = ui.skin;
     let t = st.now.and_then(|i| st.lib.get(i)).cloned();
     let k = id("quiet", 0);
-    let tw = t.as_ref().map(|t| ui.t.width(&t.title, HEAD).max(ui.t.width(&show_artists(&t.artist), BODY)).clamp(90.0, 230.0)).unwrap_or(0.0);
-    let small = if t.is_some() { 92.0 + tw + 150.0 } else { 380.0 };
-    let big = (ui.w - 60.0).min(small.max(0.0) + 470.0);
-    let was = ui.anim(k, small, NAV);
+    const NAV_W: f32 = 270.0;
+    const TOOLS_W: f32 = 178.0;
+    let room = ui.w - 40.0;
+    // Around the title: the sleeve, the transport and the ends.
+    const FIXED: f32 = 242.0;
+    let mut tw = t.as_ref().map(|t| ui.t.width(&t.title, HEAD).max(ui.t.width(&show_artists(&t.artist), BODY)).clamp(90.0, 230.0)).unwrap_or(0.0);
+    // In a narrow window the title gives way first, then the volume and its neighbours.
+    let tools = t.is_some() && FIXED + 90.0 + NAV_W + TOOLS_W <= room;
+    let extra = NAV_W + if tools { TOOLS_W } else { 0.0 };
+    if t.is_some() { tw = tw.min((room - FIXED - extra).max(60.0)); }
+    let small = if t.is_some() { FIXED + tw } else { NAV_W + 22.0 };
+    let big = if t.is_some() { small + extra } else { small };
+    let was = match ui.anim_now(k) { v if v > 0.0 => v, _ => small };
     let zone = rect((ui.w - was) / 2.0, ui.h - 92.0 + dy, was, 66.0);
-    let over = ui.hot(zone.pad(-8.0, -10.0, -8.0, -20.0)) || t.is_none();
-    let w = ui.anim(k, if over { big } else { small }, NAV);
-    let open = ((w - small) / (big - small).max(1.0)).clamp(0.0, 1.0);
+    let held = ui.inp.down && was > (small + big) / 2.0;
+    let over = ui.hot(zone.pad(-8.0, -10.0, -8.0, -20.0)) || held || t.is_none();
+    let w = ui.anim(k, if over { big } else { small }, NAV).clamp(small.min(big) - 6.0, big + 10.0);
     let r = rect((ui.w - w) / 2.0, zone.y, w, 66.0);
     ui.block(r);
     ui.glass(r, 33.0, 0.62, 0.0);
@@ -340,18 +350,24 @@ fn quiet(ui: &mut Ui, st: &mut State, dy: f32, cmd: &mut Vec<WinCmd>) {
         if ui.icon_button(id("q-prev", 0), Icon::Prev, x, r.cy(), 18.0, false) { st.prev(); }
         play_disc(ui, st, id("q-play", 0), x + 44.0, r.cy(), 42.0);
         if ui.icon_button(id("q-next", 0), Icon::Next, x + 88.0, r.cy(), 18.0, false) { st.next(); }
-        x += 122.0;
+        x += 126.0;
     }
-    if open > 0.05 {
-        let old = ui.fade; ui.fade *= open;
-        ui.push_clip(rect(r.x, r.y - 40.0, r.w - 6.0, r.h + 50.0), 0.0);
-        logo(ui, st, x + 20.0, r.cy(), 30.0);
-        for (i, (ic, _)) in NAV_ITEMS.into_iter().enumerate().skip(1) { if ui.icon_button(id("q-nav", i as u64), ic, x + 22.0 + i as f32 * 38.0, r.cy(), 18.0, nav_at(&st.view) == i) { nav_go(ui, st, i); } }
-        x += 300.0;
-        if t.is_some() && r.r() - x > 150.0 { volume(ui, st, id("q-vol", 0), rect(x, r.cy() - 8.0, 70.0, 16.0)); if ui.icon_button(id("q-queue", 0), Icon::Queue, x + 96.0, r.cy(), 18.0, st.panel) { st.panel = !st.panel; } if ui.icon_button(id("q-mini", 0), Icon::Mini, x + 130.0, r.cy(), 18.0, false) { cmd.push(WinCmd::Mini); } }
-        ui.pop_clip();
-        ui.fade = old;
+    // Each control arrives as the edge of the pill passes it, and is only there to press once it is whole.
+    let end = r.r() - 8.0;
+    let old = ui.fade;
+    let show = |ui: &mut Ui, right: f32| -> bool { let v = ((end - right) / 16.0 + 1.0).clamp(0.0, 1.0); ui.fade = old * v * v; v > 0.6 };
+    if show(ui, x + 34.0) { logo(ui, st, x + 18.0, r.cy(), 30.0); }
+    for (i, (ic, _)) in NAV_ITEMS.into_iter().enumerate().skip(1) {
+        let cx = x + 20.0 + i as f32 * 38.0;
+        if show(ui, cx + 14.0) && ui.icon_button(id("q-nav", i as u64), ic, cx, r.cy(), 18.0, nav_at(&st.view) == i) { nav_go(ui, st, i); }
     }
+    if tools {
+        let x = x + NAV_W + 4.0;
+        if show(ui, x + 70.0) { volume(ui, st, id("q-vol", 0), rect(x, r.cy() - 8.0, 70.0, 16.0)); }
+        if show(ui, x + 110.0) && ui.icon_button(id("q-queue", 0), Icon::Queue, x + 98.0, r.cy(), 18.0, st.panel) { st.panel = !st.panel; }
+        if show(ui, x + 146.0) && ui.icon_button(id("q-mini", 0), Icon::Mini, x + 134.0, r.cy(), 18.0, false) { cmd.push(WinCmd::Mini); }
+    }
+    ui.fade = old;
 }
 
 fn dock_at(ui: &mut Ui, st: &mut State, left: f32, dy: f32, cmd: &mut Vec<WinCmd>) {

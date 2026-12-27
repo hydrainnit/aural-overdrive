@@ -50,6 +50,16 @@ fn generate(key: u64, size: u32) -> RgbaImage {
     })
 }
 
+/// The key of the generated sleeve for an album without artwork.
+pub fn blank(album: &str) -> u64 { GENERATED | (crate::hash(album) >> 1) }
+/// A cover as a JPEG file: the stored one, or a generated sleeve.
+pub fn jpeg(key: u64, small: bool) -> Option<Vec<u8>> {
+    if key == 0 { return None; }
+    if key & GENERATED == 0 { return std::fs::read(file(key, if small { THUMB } else { FULL })).ok(); }
+    let i = DynamicImage::ImageRgba8(generate(key, if small { THUMB } else { 640 })).to_rgb8();
+    let mut o = Vec::new(); image::codecs::jpeg::JpegEncoder::new_with_quality(&mut o, 86).encode_image(&i).ok()?; Some(o)
+}
+
 /// Load at exactly `size` × `size`.
 pub fn load(key: u64, size: u32) -> Option<RgbaImage> {
     if key & GENERATED != 0 { return Some(generate(key, size)); }

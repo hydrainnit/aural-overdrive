@@ -139,6 +139,7 @@ impl Ui {
     // ---- motion
     pub fn anim(&mut self, k: Id, to: f32, s: Spring) -> f32 { self.anim_from(k, to, to, s) }
     /// Starts at `from` the first time this id is seen.
+/// Where a spring is now, without moving it.
     pub fn anim_from(&mut self, k: Id, from: f32, to: f32, s: Spring) -> f32 {
         let tick = self.tick;
         let a = self.anims.entry(k).or_insert(Anim { v: from, vel: 0.0, seen: tick });

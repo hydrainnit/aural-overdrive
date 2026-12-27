@@ -21,6 +21,15 @@ pub fn run(dir: &str, only: Option<&str>) {
     if checked { ui.audit = Some(Default::default()); }
     // Anything sampled outside a letter's own cell shows up at once on a dirty atlas.
     ui.g.atlas_dirty();
+    // `AO_PHONE=<seconds>` holds the phone remote open for a browser, silently.
+    if let Some(n) = std::env::var("AO_PHONE").ok().and_then(|v| v.parse::<u64>().ok()) {
+        st.set.remote = true; st.link_remote();
+        if let Some(r) = &st.more.remote { println!("PHONE {} {}", r.port, r.sh.pin); }
+        if let Some(i) = first { let all: Vec<_> = lib.tracks.iter().map(|t| t.id).collect(); st.play(&all, all.iter().position(|x| *x == i).unwrap_or(0)); }
+        let end = Instant::now() + Duration::from_secs(n);
+        while Instant::now() < end { st.pump(&mut ui.g); std::thread::sleep(Duration::from_millis(30)); }
+        return;
+    }
     // `AO_SHARD=1/3` takes every third picture, so several runs can share the work.
     let shard: Option<(usize, usize)> = std::env::var("AO_SHARD").ok().and_then(|x| x.split_once('/').map(|(a, b)| (a.parse().unwrap_or(0), b.parse().unwrap_or(1))));
     let scroll = std::cell::Cell::new(0.0f32);
@@ -114,6 +123,13 @@ pub fn run(dir: &str, only: Option<&str>) {
     st.set.skin = "nightshift".into();
     #[cfg(target_os = "macos")]
     { st.go(View::Settings); st.more.set_tab = 1; st.set.haptics.on = true; for (n, w) in [("wide", 1320.0), ("small", 960.0), ("slim", 700.0)] { go(&format!("33-haptics-{n}"), &mut st, 0.8, (w, 900.0), away); } st.set.haptics.on = false; }
+    // The Quiet pill, closed, on its way open, and open. `mouse` rests on it.
+    st.set.layout = 4; st.go(View::Library);
+    for (n, w) in [("wide", 1320.0f32), ("mid", 960.0), ("small", 760.0)] { let on = (w / 2.0, 780.0);
+        go(&format!("34-quiet-{n}-0"), &mut st, 0.8, (w, 840.0), away);
+        for (i, t) in [0.05, 0.05, 0.05, 0.08, 0.1, 0.8].into_iter().enumerate() { go(&format!("34-quiet-{n}-{}", i + 1), &mut st, t, (w, 840.0), on); }
+    }
+    st.set.layout = 0;
     // A whole trip with a music server: connect, read, download, then play with the server gone.
     if let Ok(url) = std::env::var("AO_SERVER") {
         st.set.folders = std::env::var("AO_SERVER_FOLDER").into_iter().map(Into::into).collect();

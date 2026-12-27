@@ -111,7 +111,7 @@ pub struct State {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum LyricState { Loading, Ready, None, Failed }
 
-pub fn art_key(t: &Track) -> u64 { if t.art != 0 { t.art } else { art::GENERATED | (ao_library::hash(&t.album) >> 1) } }
+pub fn art_key(t: &Track) -> u64 { if t.art != 0 { t.art } else { art::blank(&t.album) } }
 
 impl State {
     pub fn new(engine: impl FnOnce(EngineConfig) -> Engine, wake: Arc<dyn Fn() + Send + Sync>) -> Self {
