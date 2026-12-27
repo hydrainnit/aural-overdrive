@@ -3,7 +3,12 @@ use crate::*;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::{fs, path::PathBuf};
 
-fn home() -> Option<PathBuf> { std::env::var_os("AO_HOME").map(PathBuf::from) }
+fn home() -> Option<PathBuf> { std::env::var_os("AO_HOME").map(PathBuf::from).or_else(|| portable().cloned()) }
+/// The portable Windows version keeps everything in `Data`, beside the program. `portable.txt` marks it.
+pub fn portable() -> Option<&'static PathBuf> {
+    static P: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    P.get_or_init(|| { let d = std::env::current_exe().ok()?.parent()?.to_path_buf(); (cfg!(windows) && d.join("portable.txt").is_file()).then(|| d.join("Data")) }).as_ref()
+}
 /// Where everything lives. The first profile keeps its files here; others have a folder each.
 pub fn root_dir() -> PathBuf { let d = home().unwrap_or_else(|| dirs::data_dir().unwrap_or_default().join("Aural Overdrive Player")); let _ = fs::create_dir_all(&d); d }
 static PROFILE: std::sync::RwLock<u64> = std::sync::RwLock::new(0);

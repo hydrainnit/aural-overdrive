@@ -130,6 +130,8 @@ pub fn run(dir: &str, only: Option<&str>) {
         for (i, t) in [0.05, 0.05, 0.05, 0.08, 0.1, 0.8].into_iter().enumerate() { go(&format!("34-quiet-{n}-{}", i + 1), &mut st, t, (w, 840.0), on); }
     }
     st.set.layout = 0;
+    st.more.set_tab = views::SET_TABS.iter().position(|t| *t == "About").unwrap_or(0);
+    for (i, y) in [0.0, 560.0, 1200.0, 2400.0].into_iter().enumerate() { st.go(View::Settings); if y > 0.0 { scroll.set(y); } go(&format!("35-about-{i}"), &mut st, 1.4, size, away); }
     // A whole trip with a music server: connect, read, download, then play with the server gone.
     if let Ok(url) = std::env::var("AO_SERVER") {
         st.set.folders = std::env::var("AO_SERVER_FOLDER").into_iter().map(Into::into).collect();

@@ -35,11 +35,41 @@ struct App { proxy: EventLoopProxy<Msg>, live: Option<Live> }
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if let Some(i) = args.iter().position(|a| a == "--shots") { shots::run(args.get(i + 1).map(String::as_str).unwrap_or("shots"), args.get(i + 2).map(String::as_str)); return; }
+    if args.iter().any(|a| a == "--version") { println!("{}", env!("CARGO_PKG_VERSION")); return; }
+    // `--update` brings this copy up to date without opening a window.
+    if args.iter().any(|a| a == "--update") { std::process::exit(match update_now() { Ok(s) => { println!("{s}"); 0 } Err(e) => { eprintln!("{e}"); 1 } }); }
+    #[cfg(windows)]
+    if !only_one(args.iter().any(|a| a == "--after-update")) { return; }
     ao_net::servers::install();
     std::thread::spawn(|| ao_net::servers::trim(4 << 30));
     let el = match EventLoop::<Msg>::with_user_event().build() { Ok(e) => e, Err(e) => return fatal(&e.to_string()) };
     let mut app = App { proxy: el.create_proxy(), live: None };
     if let Err(e) = el.run_app(&mut app) { fatal(&e.to_string()); }
+}
+fn update_now() -> Result<String, String> {
+    use ao_net::update;
+    let Some(r) = update::latest(&update::base(), more::REPO)? else { return Ok("Nothing has been published yet".into()) };
+    if !update::newer(&r.version, env!("CARGO_PKG_VERSION")) { return Ok("You have the newest version".into()); }
+    let d = ao_library::store::cache_dir().join("update"); std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    update::install(&update::download(r.file.as_ref().ok_or("This release has no file for this computer")?, &d, |_| {})?, false)?;
+    Ok(format!("Version {} is being put in place", r.version))
+}
+/// One copy per library: a second start brings the first window forward. The installer looks for the fixed name.
+#[cfg(windows)]
+fn only_one(wait: bool) -> bool {
+    use windows::{core::HSTRING, Win32::{Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS}, System::Threading::CreateMutexW, UI::WindowsAndMessaging::{FindWindowW, IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE}}};
+    let mine = HSTRING::from(format!("AuralOverdrivePlayer-{:x}", ao_library::hash(&ao_library::store::root_dir().to_string_lossy())));
+    for n in 0.. {
+        // SAFETY: plain Win32 calls with strings that outlive them. The handles are kept until the process ends.
+        unsafe {
+            let h = CreateMutexW(None, false, &mine);
+            if GetLastError() != ERROR_ALREADY_EXISTS { std::mem::forget(h); let _ = CreateMutexW(None, false, &HSTRING::from("AuralOverdrivePlayer")).map(std::mem::forget); return true; }
+            if let Ok(h) = h { let _ = CloseHandle(h); }
+            if !wait || n > 60 { if let Ok(w) = FindWindowW(None, &HSTRING::from(NAME)) { if IsIconic(w).as_bool() { let _ = ShowWindow(w, SW_RESTORE); } let _ = SetForegroundWindow(w); } return false; }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    true
 }
 fn fatal(s: &str) { eprintln!("{s}"); rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title(NAME).set_description(format!("Aural Overdrive could not start.\n\n{s}")).show(); }
 
@@ -466,7 +496,7 @@ impl Live {
                 std::thread::spawn(move || if let Some(f) = pollster::block_on(d) { eq_file(f.path(), &tx); });
             }
             WinCmd::Mini => self.ask_mini = Some(self.mini.is_none()),
-            WinCmd::Update => if let Some(f) = &self.st.more.update_file { match ao_net::update::install(f) { Ok(()) => return true, Err(e) => { self.st.more.note_update = e; } } },
+            WinCmd::Update => if let Some(f) = &self.st.more.update_file { match ao_net::update::install(f, true) { Ok(()) => return true, Err(e) => { self.st.more.note_update = e; } } },
             WinCmd::ImportLists => { let d = self.dialog("Choose playlists").add_filter("Playlists", &["m3u", "m3u8", "pls", "xspf", "json", "csv", "tsv", "txt"]).pick_files(); let tx = self.st.done_tx.clone(); std::thread::spawn(move || if let Some(v) = pollster::block_on(d) { let r = v.iter().map(|f| (f.path().file_stem().map(|s| s.to_string_lossy().replace('_', " ")).unwrap_or_default(), ao_library::lists::read(f.path()))).collect(); let _ = tx.send(Done::Net(more::Net::Lists(r))); }); }
             WinCmd::ExportList(id) => { let n = self.st.user.playlists.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default(); let d = self.dialog("Save the playlist").set_file_name(format!("{}.m3u8", n.replace(['/', '\\', ':'], "-"))).add_filter("M3U8", &["m3u8"]).add_filter("XSPF", &["xspf"]).add_filter("CSV", &["csv"]).add_filter("JSON", &["json"]).save_file(); self.save_to(d, move |p| more::Net::SaveList(id, p)); }
             WinCmd::ExportEq => { let d = self.dialog("Save the equalizer").set_file_name(format!("{}.txt", self.st.set.eq_name.replace(['/', '\\', ':'], "-"))).add_filter("Parametric EQ", &["txt"]).save_file(); self.save_to(d, more::Net::SaveEq); }

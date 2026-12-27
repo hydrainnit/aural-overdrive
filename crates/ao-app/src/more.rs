@@ -54,7 +54,7 @@ pub struct More {
     pub charts: Vec<ChartRow>, pub charts_at: Option<Instant>, pub covers: Option<Arc<Job2>>, fresh: Vec<(TrackId, u64, u64, u64)>, fresh_at: Instant, pub measure: Option<Arc<Job2>>, album_gain: std::cell::RefCell<HashMap<u64, Option<f64>>>,
     pub accounts: Accounts, waiting: Waiting, sending: bool, pub last_token: Option<String>, pub note_scrobble: String, pub discord: Option<crossbeam_channel::Sender<discord::Msg>>, pub note_discord: String, told: (Option<TrackId>, bool, i64, String),
     pub servers: Vec<Server>, pub form: Server, pub pass: String, pub note_server: String, pub busy_server: bool, #[cfg(target_os = "macos")] pub haptics: Option<crate::haptics::Haptics>, pub down: download::Queue, /** the listener has not been told how the downloads went */ dl_open: bool, /** server tracks with a copy here */ pub here: HashSet<TrackId>,
-    pub remote: Option<remote::Remote>, pub qr: Vec<Vec<bool>>, pub release: Option<Release>, pub note_update: String, pub update_at: Option<f32>, pub update_file: Option<PathBuf>, pub quit: bool,
+    pub remote: Option<remote::Remote>, pub qr: Vec<Vec<bool>>, pub release: Option<Release>, pub note_update: String, pub update_at: Option<f32>, /** thousandths of the download that have arrived */ pub update_far: std::sync::Arc<std::sync::atomic::AtomicU32>, pub update_file: Option<PathBuf>, pub quit: bool,
     pub edit_home: bool, pub mini_at: crate::ui::Rect, pub who: bool, pub name: String, pub catch_key: Option<String>, pub set_tab: usize, pub sound_tab: usize, pub find: String, pub ab: Option<bool>, pub taps: Vec<f64>, pub round: bool, pub head_busy: Option<usize>, pub group_sort: usize, quiet_at: Option<Instant>, pub vol_at: f32, pub scale_drag: Option<f32>, pub vol_seen: f32, pub card: Option<(crate::ui::Rect, f32)>, raw_pal: Option<(u64, u8, art::Palette)>, pub maps: Vec<(u64, std::rc::Rc<crate::views::Map>)>, pub waves_at: usize, pub mini: bool, pub info: bool,
 }
 impl More {
@@ -62,7 +62,7 @@ impl More {
         let name = profiles.me().name.clone();
         More { profiles, mini_at: Default::default(), shots: std::env::args().any(|a| a == "--shots"), probe: None, sleep: None, heard: 0.0, ticked: Instant::now(), second: Instant::now(), lyric_retry: None, hist: history::load(), stats: None, mixes: None, range: 0, charts: vec![], charts_at: None, covers: None, fresh: vec![], fresh_at: Instant::now(), measure: None, album_gain: Default::default(),
             accounts: store::load("accounts.json"), waiting: store::load("scrobbles.json"), sending: false, last_token: None, note_scrobble: String::new(), discord: None, note_discord: "Off".into(), told: (None, false, -1, String::new()),
-            servers: vec![], form: Server::default(), pass: String::new(), note_server: String::new(), busy_server: false, #[cfg(target_os = "macos")] haptics: None, down: download::Queue::new(download::Rules { folder: store::music_dir(), limit: 0 }), dl_open: false, here: HashSet::new(), remote: None, qr: vec![], release: None, note_update: String::new(), update_at: None, update_file: None, quit: false,
+            servers: vec![], form: Server::default(), pass: String::new(), note_server: String::new(), busy_server: false, #[cfg(target_os = "macos")] haptics: None, down: download::Queue::new(download::Rules { folder: store::music_dir(), limit: 0 }), dl_open: false, here: HashSet::new(), remote: None, qr: vec![], release: None, note_update: String::new(), update_at: None, update_far: Default::default(), update_file: None, quit: false,
             edit_home: false, who: false, name, catch_key: None, set_tab: 0, sound_tab: 0, find: String::new(), ab: None, taps: vec![], round: false, head_busy: None, group_sort: 0, quiet_at: None, vol_at: -9.0, scale_drag: None, vol_seen: -1.0, card: None, raw_pal: None, maps: vec![], waves_at: 0, mini: false, info: false }
     }
     pub fn busy(&self) -> bool { self.sleep.is_some() || self.covers.is_some() || self.measure.is_some() || self.busy_server || self.down.busy() || self.probe.is_some() || self.update_at.is_some() || !self.fresh.is_empty() }
@@ -336,7 +336,8 @@ impl State {
         #[cfg(target_os = "macos")]
         self.link_haptics();
         if self.set.charts { self.load_charts(); }
-        if self.set.check_updates && !self.set.repo.is_empty() { self.check_update(false); }
+        std::thread::spawn(|| update::tidy(&store::cache_dir().join("update")));
+        if self.set.check_updates { self.check_update(false); }
     }
     /// Start, stop or adjust the trackpad taps to match the settings.
     #[cfg(target_os = "macos")]
@@ -440,12 +441,14 @@ impl State {
         self.send(move || Net::Charts(ao_net::charts(&c).unwrap_or_default().into_iter().map(|x| ChartRow { title: x.title, artist: x.artist, art: x.art, url: x.url, hit: None }).collect()));
     }
     fn match_charts(&mut self) { let lib = self.lib.clone(); for c in &mut self.more.charts { c.hit = lists::resolve(&lib, &[lists::Entry { title: c.title.clone(), artist: c.artist.clone(), ..Default::default() }]).0.first().copied(); } }
-    pub fn check_update(&mut self, asked: bool) { if std::env::var_os("AO_FUZZ").is_some() { return; } let r = self.set.repo.trim().to_string(); if asked { self.more.note_update = "Checking…".into(); } self.send(move || Net::Release(update::latest("https://api.github.com", &r), asked)); }
+    pub fn check_update(&mut self, asked: bool) { if std::env::var_os("AO_FUZZ").is_some() { return; } if asked { self.more.note_update = "Checking…".into(); } self.send(move || Net::Release(update::latest(&update::base(), REPO), asked)); }
     pub fn get_update(&mut self) {
         let Some(a) = self.more.release.as_ref().and_then(|r| r.file.clone()) else { return };
+        if self.more.update_at.is_some() { return; }
         self.more.update_at = Some(0.0); self.more.note_update = "Downloading…".into();
         let d = store::cache_dir().join("update"); let _ = std::fs::create_dir_all(&d);
-        self.send(move || Net::Got(update::download(&a, &d, |_| {})));
+        let far = self.more.update_far.clone(); far.store(0, std::sync::atomic::Ordering::Relaxed);
+        self.send(move || Net::Got(update::download(&a, &d, |x| far.store((x * 1000.0) as u32, std::sync::atomic::Ordering::Relaxed))));
     }
     pub fn get_head(&mut self, i: usize) { if std::env::var_os("AO_FUZZ").is_some() { return; }
         self.more.head_busy = Some(i);
@@ -546,6 +549,21 @@ impl State {
 }
 pub const SLEEP: [&str; 7] = ["Off", "15 minutes", "30 minutes", "45 minutes", "1 hour", "1 hour 30", "End of this track"];
 fn heard(t: &Track, at: u64) -> Heard { Heard { title: t.title.clone(), artist: ao_library::primary_artist(&t.artist), album: if t.album == t.title { String::new() } else { t.album.clone() }, album_artist: t.album_artist.clone(), no: t.track_no, secs: t.secs as u32, at } }
+/// Who made AO, and where it lives.
+pub const MAKER: &str = "Hydra";
+pub const REPO: &str = "OWNER/aural-overdrive";
+pub const SITE: &str = "https://OWNER.github.io/aural-overdrive/";
+/// The licence of every component, from the file that ships with the app.
+pub fn open_licences() { if std::env::var_os("AO_FUZZ").is_some() { return; }
+    let f = std::env::current_exe().ok().and_then(|e| { let d = e.parent()?; [d.join("../Resources/Licences.html"), d.join("Licences.html")].into_iter().find(|p| p.is_file()) }).and_then(|p| p.canonicalize().ok());
+    match f {
+        #[cfg(target_os = "macos")]
+        Some(p) => { let _ = std::process::Command::new("open").arg(p).spawn(); }
+        #[cfg(windows)]
+        Some(p) => { let _ = std::process::Command::new("explorer").arg(p.to_string_lossy().trim_start_matches(r"\\?\")).spawn(); }
+        _ => open_url(&format!("https://github.com/{REPO}/blob/main/assets/Licences.html")),
+    }
+}
 pub fn open_url(u: &str) { if std::env::var_os("AO_FUZZ").is_some() { return; }
     if !u.starts_with("https://") && !u.starts_with("http://") { return; }
     #[cfg(target_os = "macos")]

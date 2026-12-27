@@ -469,6 +469,7 @@ fn backup(ui: &mut Ui, r: Rect, y0: f32, cmd: &mut Vec<WinCmd>) -> f32 {
     210.0
 }
 
+use crate::more::{MAKER, REPO, SITE};
 fn about(ui: &mut Ui, st: &mut State, r: Rect, y0: f32, cmd: &mut Vec<WinCmd>) -> f32 {
     let s = ui.skin;
     let mut y = y0;
@@ -480,32 +481,122 @@ fn about(ui: &mut Ui, st: &mut State, r: Rect, y0: f32, cmd: &mut Vec<WinCmd>) -
     let notes = st.more.release.as_ref().map(|r| r.notes.clone()).unwrap_or_default();
     let z = ui.t.shape(notes.trim(), style(Face::Text, 13.0).lead(1.5), Some(r.w - 44.0));
     let nh = if notes.trim().is_empty() { 0.0 } else { z.h + 50.0 };
-    let c = rect(r.x, y, r.w, 178.0 + nh);
+    let c = rect(r.x, y, r.w, 142.0 + nh);
     panel(ui, c);
-    ui.text(c.x + 22.0, c.y + 18.0, "Updates", TITLE, s.ink);
-    ui.text_in(c.x + 22.0, c.y + 48.0, c.w - 44.0, "AO looks at the releases of this GitHub project and checks each download before using it", BODY, s.ink2);
-    let mut repo = st.set.repo.clone();
-    if entry(ui, "repo", rect(c.x + 22.0, c.y + 76.0, 300.0, 0.0), "GitHub project", &mut repo, "owner/name", false) { st.set.repo = repo.trim().into(); st.save_soon(); }
-    let bx = c.x + 340.0;
     let new = st.more.release.as_ref().is_some_and(|r| ao_net::update::newer(&r.version, env!("CARGO_PKG_VERSION")));
     let has_file = st.more.release.as_ref().is_some_and(|r| r.file.is_some());
-    let (l, solid) = if st.more.update_file.is_some() { ("Install and restart", true) } else if st.more.update_at.is_some() { ("Downloading…", false) } else if new && has_file { ("Download", true) } else { ("Check now", false) };
-    let (hit, w) = ui.pill(id("upd", 0), bx, c.y + 93.0, None, l, solid);
-    if hit { if st.more.update_file.is_some() { cmd.push(WinCmd::Update); } else if st.more.update_at.is_some() {} else if new && has_file { st.get_update(); } else if ao_net::update::good_repo(st.set.repo.trim()) { st.check_update(true); } else { st.more.note_update = "Enter the project as owner/name".into(); } }
-    ui.text_in(bx + w + 14.0, c.y + 103.0, c.r() - bx - w - 30.0, &st.more.note_update.clone(), BODY, s.ink2);
-    ui.text(c.x + 22.0, c.y + 146.0, "Look for updates when AO starts", BODY, s.ink); if ui.toggle(id("upd-a", 0), c.x + 280.0, c.y + 143.0, st.set.check_updates) { st.set.check_updates = !st.set.check_updates; st.save_soon(); }
-    if nh > 0.0 { section(ui, c.x + 22.0, c.y + 186.0, "What changed"); ui.run(&z, c.x + 22.0, c.y + 208.0, s.ink2, 1.0); }
+    let ready = st.more.update_file.is_some();
+    let far = st.more.update_at.map(|_| st.more.update_far.load(std::sync::atomic::Ordering::Relaxed) as f32 / 1000.0);
+    ui.text(c.x + 22.0, c.y + 20.0, "Updates", TITLE, s.ink);
+    let l = if ready { "Install and restart" } else if far.is_some() { "Downloading…" } else if new && has_file { "Download" } else if new { "Open the release" } else { "Check now" };
+    let w = ui.t.width(l, style(Face::Medium, 13.0)) + 44.0;
+    let hit = ui.pill(id("upd", 0), c.r() - w - 16.0, c.y + 24.0, None, l, new || ready).0;
+    if hit {
+        if ready { cmd.push(WinCmd::Update); } else if far.is_some() {} else if new && has_file { st.get_update(); }
+        else if new { if let Some(r) = &st.more.release { crate::more::open_url(&r.page); } } else { st.check_update(true); }
+    }
+    let note = match far { Some(f) => format!("Downloading version {}, {:.0}%", st.more.release.as_ref().map(|r| r.version.as_str()).unwrap_or(""), f * 100.0), None if st.more.note_update.is_empty() => "New versions come from AO's page on GitHub, and each one is checked before it is used".into(), None => st.more.note_update.clone() };
+    ui.text_in(c.x + 22.0, c.y + 51.0, c.w - w - 60.0, &note, BODY, s.ink2);
+    if let Some(f) = far { let b = rect(c.x + 22.0, c.y + 78.0, c.w - 44.0, 4.0); ui.fill(b, 2.0, a(s.ink, 0.12)); let v = ui.anim(id("upd-bar", 0), f, GLIDE).clamp(0.0, 1.0); ui.fill(rect(b.x, b.y, (b.w * v).max(4.0), 4.0), 2.0, s.accent); ui.moving = true; }
+    if switch(ui, "upd-a", rect(c.x + 22.0, c.y + 92.0, c.w - 44.0, 30.0), "Look for updates when AO starts", "", st.set.check_updates).0 { st.set.check_updates = !st.set.check_updates; st.save_soon(); }
+    if nh > 0.0 { section(ui, c.x + 22.0, c.y + 146.0, "What changed"); ui.run(&z, c.x + 22.0, c.y + 168.0, s.ink2, 1.0); }
     y += c.h + 24.0;
-    ui.text(r.x, y, "Made by", TITLE, s.ink);
-    ui.text(r.x, y + 34.0, MAKER, style(Face::Expanded, 26.0), s.ink);
-    ui.text_in(r.x + 1.0, y + 70.0, r.w, "Idea, direction, brand and design", BODY, s.ink2);
-    y += 118.0;
+    // Made by
+    let c = rect(r.x, y, r.w, 128.0);
+    let q = ui.button(id("maker", 0), c);
+    let h = ui.on(id("maker", 1), q.hover);
+    panel(ui, c);
+    if h > 0.01 { ui.fill(c, 18.0, a(s.ink, 0.04 * h)); }
+    ui.text(c.x + 22.0, c.y + 20.0, "Made by", BODY, s.ink2);
+    ui.text(c.x + 21.0, c.y + 41.0, MAKER, style(Face::Expanded, 30.0), s.ink);
+    let owner = REPO.split('/').next().unwrap_or("");
+    ui.text_in(c.x + 22.0, c.y + 89.0, c.w - 44.0, &format!("Idea, direction, brand and design. github.com/{owner}"), BODY, s.ink2);
+    ui.icon(Icon::Link, c.r() - 34.0, c.y + 34.0, 18.0, mix(s.ink3, s.ink, h));
+    if q.clicked { crate::more::open_url(&format!("https://github.com/{owner}")); }
+    y += c.h + 14.0;
+    let mut x = r.x;
+    for (i, (l, u)) in [("Source code", format!("https://github.com/{REPO}")), ("Report a problem", format!("https://github.com/{REPO}/issues")), ("Website", SITE.to_string())].into_iter().enumerate() {
+        let (hit, w) = ui.pill(id("about-l", i as u64), x, y, None, l, false);
+        if hit { crate::more::open_url(&u); }
+        x += w + 10.0;
+    }
+    y += 70.0;
     ui.text(r.x, y, "Made with", TITLE, s.ink);
-    y += 38.0;
-    for (n, l) in CREDITS { ui.text(r.x, y, n, style(Face::Medium, 13.0), s.ink); ui.text_in(r.x + 230.0, y, r.w - 230.0, l, BODY, s.ink2); y += 25.0; }
-    y += 14.0;
-    y += wrap(ui, r.x, y, r.w, "The licence of every component ships with the app.", BODY, s.ink3) + 30.0;
+    y += 30.0;
+    ui.text_in(r.x, y, r.w, "Click any of them to see where it comes from", BODY, s.ink3);
+    y += 32.0;
+    let cols = if r.w > 700.0 { 2 } else { 1 };
+    let cw = (r.w - 14.0 * (cols - 1) as f32) / cols as f32;
+    for (g, (name, all)) in CREDITS.iter().enumerate() {
+        section(ui, r.x, y, name);
+        y += 24.0;
+        for (i, (n, u, l)) in all.iter().enumerate() {
+            let c = rect(r.x + (i % cols) as f32 * (cw + 14.0), y + (i / cols) as f32 * 62.0, cw, 54.0);
+            let k = (g * 100 + i) as u64;
+            let q = ui.button(id("with", k), c);
+            let h = ui.on(id("with-h", k), q.hover);
+            ui.card(c, 13.0, a(s.ink, 0.035 + 0.045 * h), 0.0);
+            ui.text_in(c.x + 16.0, c.y + 9.0, c.w - 60.0, n, style(Face::Medium, 13.5), s.ink);
+            ui.text_in(c.x + 16.0, c.y + 28.0, c.w - 60.0, l, style(Face::Text, 12.0), s.ink3);
+            ui.icon(Icon::Link, c.r() - 24.0, c.cy(), 15.0, mix(a(s.ink3, 0.6), s.ink, h));
+            if q.clicked { crate::more::open_url(u); }
+        }
+        y += all.len().div_ceil(cols) as f32 * 62.0 + 18.0;
+    }
+    if ui.pill(id("lic", 0), r.x, y, None, "Every component and its licence", false).0 { crate::more::open_licences(); }
+    y += 56.0;
+    y += wrap(ui, r.x, y, r.w, "Aural Overdrive is free software under the GNU General Public License, version 3.", BODY, s.ink3) + 30.0;
     y - y0
 }
-const MAKER: &str = "hydrainnit";
-const CREDITS: [(&str, &str); 12] = [("Symphonia", "Decoding FLAC, ALAC, MP3, AAC, Vorbis and WAV. MPL 2.0"), ("FFmpeg", "Used only if you installed it, for formats Symphonia does not read. LGPL 2.1"), ("wgpu and winit", "Drawing and windows. MIT or Apache 2.0"), ("cosmic-text and swash", "Type. MIT or Apache 2.0"), ("resvg", "Icons. MIT or Apache 2.0"), ("Lofty", "Reading and writing tags. MIT or Apache 2.0"), ("RealFFT", "The mathematics behind every spectrum. MIT"), ("sofar", "Reading SOFA head measurements. MIT"), ("souvlaki", "Media keys and Now Playing. MIT"), ("LRCLIB", "Lyrics, contributed by its community"), ("Apple Music charts and catalogue", "Charts and missing artwork. Covers belong to their owners"), ("Typefaces", "Under the SIL Open Font Licence")];
+/// Name, address, what it does here and its licence.
+type Credit = (&'static str, &'static str, &'static str);
+const CREDITS: [(&str, &[Credit]); 6] = [
+    ("Sound", &[
+        ("Symphonia", "https://github.com/pdeljanov/Symphonia", "Decodes FLAC, ALAC, MP3, AAC, Vorbis and WAV. MPL 2.0"),
+        ("FFmpeg", "https://github.com/FFmpeg/FFmpeg", "Only if you installed it, for other formats. LGPL 2.1"),
+        ("RealFFT", "https://github.com/HEnquist/realfft", "The mathematics behind every spectrum. MIT"),
+        ("sofar", "https://github.com/andreiltd/sofar", "Reads SOFA head measurements. MIT or Apache 2.0"),
+        ("wasapi-rs", "https://github.com/HEnquist/wasapi-rs", "Sound output on Windows. MIT"),
+        ("Lofty", "https://github.com/Serial-ATA/lofty-rs", "Reads and writes tags. MIT or Apache 2.0"),
+    ]),
+    ("Drawing", &[
+        ("wgpu", "https://github.com/gfx-rs/wgpu", "Draws everything you see. MIT or Apache 2.0"),
+        ("winit", "https://github.com/rust-windowing/winit", "Windows, mouse and keyboard. Apache 2.0"),
+        ("cosmic-text", "https://github.com/pop-os/cosmic-text", "Sets the type. MIT or Apache 2.0"),
+        ("resvg", "https://github.com/linebender/resvg", "Icons and the logo. MIT or Apache 2.0"),
+        ("image", "https://github.com/image-rs/image", "Reads artwork. MIT or Apache 2.0"),
+        ("bytemuck", "https://github.com/Lokathor/bytemuck", "Hands data to the graphics card. Zlib, MIT or Apache 2.0"),
+        ("pollster", "https://github.com/zesterer/pollster", "Waits for the graphics card. MIT or Apache 2.0"),
+    ]),
+    ("Your computer", &[
+        ("souvlaki", "https://github.com/Sinono3/souvlaki", "Media keys and Now Playing. MIT"),
+        ("rfd", "https://github.com/PolyMeilex/rfd", "Open and save windows. MIT"),
+        ("arboard", "https://github.com/1Password/arboard", "Copy and paste. MIT or Apache 2.0"),
+        ("objc2", "https://github.com/madsmtm/objc2", "Talks to macOS. MIT"),
+        ("windows-rs", "https://github.com/microsoft/windows-rs", "Talks to Windows. MIT or Apache 2.0"),
+        ("dirs", "https://github.com/soc/dirs-rs", "Finds your folders. MIT or Apache 2.0"),
+        ("walkdir", "https://github.com/BurntSushi/walkdir", "Looks through music folders. MIT or Unlicense"),
+    ]),
+    ("Connections and data", &[
+        ("ureq", "https://github.com/algesten/ureq", "Web requests. MIT or Apache 2.0"),
+        ("native-tls", "https://github.com/rust-native-tls/rust-native-tls", "Uses your system's encryption. MIT or Apache 2.0"),
+        ("Serde", "https://github.com/serde-rs/serde", "Settings and library files. MIT or Apache 2.0"),
+        ("serde_json", "https://github.com/serde-rs/json", "The format they are kept in. MIT or Apache 2.0"),
+        ("RustCrypto", "https://github.com/RustCrypto/hashes", "Checks updates and signs requests. MIT or Apache 2.0"),
+        ("getrandom", "https://github.com/rust-random/getrandom", "Pairing codes. MIT or Apache 2.0"),
+        ("qrcode", "https://github.com/kennytm/qrcode-rust", "The code your phone scans. MIT or Apache 2.0"),
+        ("chrono", "https://github.com/chronotope/chrono", "Dates and times. MIT or Apache 2.0"),
+        ("crossbeam", "https://github.com/crossbeam-rs/crossbeam", "Messages between threads. MIT or Apache 2.0"),
+        ("parking_lot", "https://github.com/Amanieu/parking_lot", "Keeps threads in step. MIT or Apache 2.0"),
+        ("unicode-rs", "https://github.com/unicode-rs/unicode-segmentation", "Words and scripts in lyrics. MIT or Apache 2.0"),
+    ]),
+    ("Services", &[
+        ("LRCLIB", "https://github.com/tranxuanthang/lrclib", "Lyrics, contributed by its community"),
+        ("Apple Music charts", "https://rss.marketingtools.apple.com", "Charts and missing artwork. Covers belong to their owners"),
+    ]),
+    ("Typefaces", &[
+        ("Archivo", "https://github.com/Omnibus-Type/Archivo", "Titles. SIL Open Font Licence"),
+        ("Inter", "https://github.com/rsms/inter", "Text. SIL Open Font Licence"),
+        ("JetBrains Mono", "https://github.com/JetBrains/JetBrainsMono", "Readouts. SIL Open Font Licence"),
+    ]),
+];
