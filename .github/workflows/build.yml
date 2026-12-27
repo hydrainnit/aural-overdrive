@@ -60,6 +60,14 @@ jobs:
         run: cargo test --workspace
       - name: Build the app and the disk image
         run: AO_UNIVERSAL=1 packaging/mac.sh && packaging/dmg.sh
+      - name: Look at the disk image
+        continue-on-error: true
+        run: |
+          mkdir -p shots; hdiutil attach dist/*.dmg; sleep 3; open "/Volumes/Aural Overdrive"; sleep 6
+          screencapture -x shots/dmg.png; ls -la "/Volumes/Aural Overdrive"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac-shots, path: shots, if-no-files-found: ignore, retention-days: 7 }
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: "dist/Aural-Overdrive-*", retention-days: 14, compression-level: 0 }
   release:

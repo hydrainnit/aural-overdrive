@@ -9,6 +9,12 @@ pub fn run(dir: &str, only: Option<&str>) {
     let mut st = State::new(|c| ao_engine::Engine::with_backend(c, Box::new(ao_engine::output::silent::Silent)), Arc::new(|| {}));
     st.set = Settings { volume: 0.8, ..Default::default() };
     st.dsp_changed(); st.output_changed();
+    // `AO_SCAN=<folder>` reads that music into the profile and stops there.
+    if let Some(f) = std::env::var_os("AO_SCAN") {
+        st.set.folders = vec![f.into()]; st.scan();
+        while st.scanning.is_some() { st.pump(&mut ui.g); std::thread::sleep(Duration::from_millis(20)); }
+        println!("SCANNED {}", st.lib.tracks.len()); st.leave(); return;
+    }
     let lib = st.lib.clone();
     let track = std::env::var("AO_TRACK").unwrap_or("Am I Dreaming".into());
     let first = lib.tracks.iter().find(|t| t.title.contains(&track)).or(lib.tracks.first()).map(|t| t.id);
@@ -77,7 +83,7 @@ pub fn run(dir: &str, only: Option<&str>) {
     st.go(View::Library); go("02-albums", &mut st, 1.6, size, (420.0, 420.0));
     st.tab = 1; go("03-tracks", &mut st, 1.2, size, (520.0, 420.0));
     st.tab = 2; go("04-artists", &mut st, 1.4, size, away);
-    if let Some(id) = first { st.tab = 1; st.menu = Some(Menu::Track { id, at: (700.0, 360.0), list: None }); st.toast("Added to the queue", false); go("04-menu", &mut st, 1.0, size, (760.0, 410.0)); st.menu = None; }
+    if let Some(id) = first { st.tab = 1; st.menu = Some(Menu::Track { id, at: (700.0, 360.0), list: None }); st.toast("Added to the queue", false); go("04-menu", &mut st, 1.0, size, (760.0, 410.0)); st.menu = None; st.toasts.clear(); }
     st.tab = 0;
     if let Some(a) = lib.albums.iter().max_by_key(|a| a.tracks.len()) { st.go(View::Album(a.key)); go("05-album", &mut st, 1.2, size, away); }
     st.query = "a".into(); st.search(); st.go(View::Search); go("06-search", &mut st, 1.2, size, away);

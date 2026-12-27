@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:C;src:url(../../docs/fonts/AOCondensed.ttf)}@font-face{font-family:T;src:url(../../docs/fonts/AOTextMedium.ttf)}
+*{margin:0;box-sizing:border-box}body{width:1600px;height:860px;overflow:hidden;position:relative;color:#F4F3F0;background:radial-gradient(60% 80% at 8% 0,#0f8c9088,#0000 72%),radial-gradient(60% 90% at 100% 80%,#c2325a66,#0000 72%),#07070A}
+.n{position:absolute;left:84px;top:66px;display:flex;align-items:center;gap:18px;font:30px T}.n img{width:58px}
+h1{position:absolute;left:80px;top:156px;font:400 172px/.86 C;text-transform:uppercase}
+canvas{position:absolute;left:0;top:610px;width:1600px;height:240px}
+.w{position:absolute;border-radius:16px;overflow:hidden;box-shadow:0 0 0 1px #ffffff26,0 50px 100px #000c}.w img{display:block;width:100%}
+</style><div class="n"><img src="../../docs/logo.svg">Aural Overdrive</div><h1>Music,<br>as it was<br>made</h1><canvas id="c" width="1600" height="240"></canvas>
+<div class="w" style="left:860px;top:96px;width:900px"><img src="../../docs/img/room-undertow.jpg"></div>
+<div class="w" style="left:800px;top:450px;width:560px"><img src="../../docs/img/lyrics-surge.jpg"></div>
+<script>const x=c.getContext('2d');x.lineCap='round';x.lineWidth=5;for(let i=0;i<116;i++){const u=i/116,h=.1+.42*Math.abs(Math.sin(u*21+2)*Math.cos(u*8.3-1))+.18*Math.abs(Math.sin(u*63-3));x.strokeStyle=`rgba(244,243,240,${.14+.6*h})`;x.beginPath();x.moveTo(i*13.8+7,120-h*110);x.lineTo(i*13.8+7,120+h*110);x.stroke()}</script>

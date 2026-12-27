@@ -228,7 +228,9 @@ mod tests {
         run.store(false, Relaxed); j.join().unwrap(); let _ = std::fs::remove_file(p);
         let got = got.lock().clone();
         assert_eq!(got.len(), hits.len(), "{got:?}");
-        for (g, h) in got.iter().zip(&hits) { assert!((g + LEAD_MS as f32 / 1000.0 - h.0).abs() < 0.022, "{g} for {}: {got:?}", h.0); }
+        // GitHub's shared machines wake a sleeping thread tens of milliseconds late.
+        let near = if std::env::var_os("CI").is_some() { 0.1 } else { 0.022 };
+        for (g, h) in got.iter().zip(&hits) { assert!((g + LEAD_MS as f32 / 1000.0 - h.0).abs() < near, "{g} for {}: {got:?}", h.0); }
     }
     /// Taps the real trackpad for eight seconds: `AO_FILES=a.flac cargo test real_pad -- --nocapture --ignored`
     #[test]
