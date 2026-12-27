@@ -66,8 +66,9 @@ try {
     $r | ForEach-Object { $null = $_.CloseMainWindow(); $null = $_.WaitForExit(10000) }
 
     Say "Uninstaller"
-    if ($Shots) { Start-Process "$app\unins000.exe"; Start-Sleep 5; Shot "uninstall"; Get-Process | Where-Object { $_.ProcessName -like "_iu*" -or $_.ProcessName -like "unins*" } | Stop-Process -Force; Start-Sleep 2 }
-    $p = Start-Process "$app\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru; Start-Sleep 3
+    if ($Shots) { Start-Process "$app\unins000.exe"; Start-Sleep 5; Shot "uninstall"; Press "{ENTER}"; Write-Output "    left open: $((Get-Process | Where-Object { $_.ProcessName -like "_*" -or $_.ProcessName -like "unins*" -or $_.Path -eq $exe }).ProcessName)" }
+    $p = Start-Process "$app\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$env:TEMP\unins.log`"" -Wait -PassThru; Start-Sleep 3
+    if (Test-Path $exe) { Get-Content "$env:TEMP\unins.log" -Tail 25; Get-Process | Where-Object { $_.Path -like "$app*" } | Format-Table Id, Path }
     Need (-not (Test-Path $exe)) "removes the program"
     Need (-not (Test-Path $key)) "leaves the list of installed apps"
     Need (Test-Path "$env:APPDATA\Aural Overdrive Player") "keeps your settings unless you say otherwise"

@@ -86,6 +86,16 @@ impl App {
         #[cfg(windows)]
         { use winit::platform::windows::WindowAttributesExtWindows; a = a.with_decorations(false).with_undecorated_shadow(true); }
         let win = Arc::new(el.create_window(a).map_err(|e| e.to_string())?);
+        // A window larger than its screen starts at the size that fits, in the middle.
+        if let Some(m) = win.current_monitor().or_else(|| win.primary_monitor()) {
+            let (s, w, at) = (m.size(), win.inner_size(), m.position());
+            let bar = (90.0 * win.scale_factor()) as u32;
+            if s.width > 0 && (w.width > s.width || w.height + bar > s.height) {
+                let to = winit::dpi::PhysicalSize::new(w.width.min(s.width), w.height.min(s.height.saturating_sub(bar)));
+                let _ = win.request_inner_size(to);
+                win.set_outer_position(winit::dpi::PhysicalPosition::new(at.x + (s.width - to.width) as i32 / 2, at.y + bar as i32 / 3));
+            }
+        }
         let mut last = String::new();
         let mut made = None;
         // Direct3D 12 first on Windows; Vulkan and GL are there for older or unusual drivers.

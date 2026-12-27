@@ -17,7 +17,7 @@ pub fn empty(ui: &mut Ui, st: &State, r: Rect, cmd: &mut Vec<WinCmd>) {
     let y = r.cy() - 150.0;
     ui.icon(Icon::Logo, r.x + 60.0, y, 132.0, [1.0; 4]);
     heading(ui, r.x, y + 84.0, r.w, "Bring your music");
-    ui.text(r.x + 2.0, y + 190.0, "Choose the folder your music lives in. AO reads it in place and never changes your files.", style(Face::Text, 15.0), s.ink2);
+    ui.text(r.x + 2.0, y + 190.0, "Choose the folder your music lives in. AO plays it from where it is, and copies nothing.", style(Face::Text, 15.0), s.ink2);
     if let Some(p) = &st.scanning { ui.text(r.x + 2.0, y + 232.0, &format!("Reading {} of {}", p.done.load(std::sync::atomic::Ordering::Relaxed), p.total.load(std::sync::atomic::Ordering::Relaxed)), MONO, s.ink); ui.moving = true; }
     else if ui.pill(id("add", 0), r.x, y + 228.0, Some(Icon::Folder), "Choose folder", true).0 { cmd.push(WinCmd::AddFolder); }
 }
