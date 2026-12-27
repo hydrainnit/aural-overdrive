@@ -18,8 +18,8 @@ and lights the room with the artwork.
 ## The room takes its colour from the record
 
 <table>
-<tr><td><img src="docs/img/room-undertow.jpg" alt="Listen page, lit teal by its sleeve"></td><td><img src="docs/img/room-isobar.jpg" alt="Listen page, lit blue and violet"></td></tr>
-<tr><td><img src="docs/img/room-rosewater.jpg" alt="Listen page, lit pink"></td><td><img src="docs/img/room-frost.jpg" alt="Listen page, lit green"></td></tr>
+<tr><td width="50%"><img src="docs/img/room-undertow.jpg" alt="Listen page, lit teal by its sleeve"></td><td width="50%"><img src="docs/img/room-isobar.jpg" alt="Listen page, lit blue and violet"></td></tr>
+<tr><td width="50%"><img src="docs/img/room-rosewater.jpg" alt="Listen page, lit pink"></td><td width="50%"><img src="docs/img/room-frost.jpg" alt="Listen page, lit green"></td></tr>
 </table>
 
 ## It tells you the truth
@@ -42,8 +42,8 @@ measurements if you have them.
 Drawn on the graphics card from the exact moment you are hearing. If your headphones run late, the picture waits for them.
 
 <table>
-<tr><td><img src="docs/img/vis-tunnel.jpg" alt="Tunnel"></td><td><img src="docs/img/vis-mercury.jpg" alt="Mercury"></td><td><img src="docs/img/vis-nebula.jpg" alt="Nebula"></td></tr>
-<tr><td><img src="docs/img/vis-ridges.jpg" alt="Ridges"></td><td><img src="docs/img/vis-halo.jpg" alt="Halo"></td><td><img src="docs/img/vis-skyline.jpg" alt="Skyline"></td></tr>
+<tr><td width="33%"><img src="docs/img/vis-tunnel.jpg" alt="Tunnel"></td><td width="33%"><img src="docs/img/vis-mercury.jpg" alt="Mercury"></td><td width="33%"><img src="docs/img/vis-nebula.jpg" alt="Nebula"></td></tr>
+<tr><td width="33%"><img src="docs/img/vis-ridges.jpg" alt="Ridges"></td><td width="33%"><img src="docs/img/vis-halo.jpg" alt="Halo"></td><td width="33%"><img src="docs/img/vis-skyline.jpg" alt="Skyline"></td></tr>
 </table>
 
 ## Words worth reading
@@ -52,8 +52,8 @@ Twelve lyric styles, each word landing as it is sung. They come from your files,
 turn it on.
 
 <table>
-<tr><td><img src="docs/img/lyrics-poster.jpg" alt="Lyrics as a poster"></td><td><img src="docs/img/lyrics-orbit.jpg" alt="Lyrics circling the sleeve"></td></tr>
-<tr><td><img src="docs/img/lyrics-surge.jpg" alt="Lyrics in the Surge style"></td><td><img src="docs/img/player.jpg" alt="The full-screen player"></td></tr>
+<tr><td width="50%"><img src="docs/img/lyrics-poster.jpg" alt="Lyrics as a poster"></td><td width="50%"><img src="docs/img/lyrics-orbit.jpg" alt="Lyrics circling the sleeve"></td></tr>
+<tr><td width="50%"><img src="docs/img/lyrics-surge.jpg" alt="Lyrics in the Surge style"></td><td width="50%"><img src="docs/img/player.jpg" alt="The full-screen player"></td></tr>
 </table>
 
 ## Your library, arranged your way
@@ -61,8 +61,8 @@ turn it on.
 Five layouts, sixteen themes. Browse by album, artist, genre, year or folder, or as a map of who sounds like whom.
 
 <table>
-<tr><td><img src="docs/img/library.jpg" alt="Library in the Rail layout"></td><td><img src="docs/img/layout-studio.jpg" alt="Library in the Studio layout"></td></tr>
-<tr><td><img src="docs/img/map.jpg" alt="The library as a map"></td><td><img src="docs/img/listening.jpg" alt="Your listening"></td></tr>
+<tr><td width="50%"><img src="docs/img/library.jpg" alt="Library in the Rail layout"></td><td width="50%"><img src="docs/img/layout-studio.jpg" alt="Library in the Studio layout"></td></tr>
+<tr><td width="50%"><img src="docs/img/map.jpg" alt="The library as a map"></td><td width="50%"><img src="docs/img/listening.jpg" alt="Your listening"></td></tr>
 </table>
 
 ## Stay on the sofa
